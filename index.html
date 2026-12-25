@@ -549,6 +549,12 @@ h1, h2, h3, p { margin-top: 0; }
 .shared-open-btn{ margin-top: 26px; width: 100%; max-width: 250px; }
 .shared-foot{ text-align: center; padding-top: 16px; font-size: 11px; color: var(--brown-lt); line-height: 1.7; }
 .shared-foot b{ font-family: var(--font-serif); font-weight: 700; color: var(--brown); letter-spacing: .02em; }
+.shared-loading{ display: flex; flex-direction: column; align-items: center; width: 100%; padding-top: 6px; }
+.shared-loading .done-badge{ animation: softPulse 1.1s ease-in-out infinite; }
+.shared-loading-dots{ display: inline-flex; gap: 5px; margin-top: 2px; }
+.shared-loading-dots i{ width: 6px; height: 6px; border-radius: 50%; background: var(--brown-lt); opacity: .35; animation: softPulse 1.1s ease-in-out infinite; }
+.shared-loading-dots i:nth-child(2){ animation-delay: .18s; }
+.shared-loading-dots i:nth-child(3){ animation-delay: .36s; }
 
 /* ---------- lock screen & pin ---------- */
 .lock-screen{ position: fixed; inset: 0; z-index: 110; background-color: var(--bg); background-image: var(--grain); display: flex; overflow-y: auto; }
@@ -871,6 +877,160 @@ function b64urlDecode(s) {
   return decodeURIComponent(escape(out));
 }
 
+/* ---------- Firebase Cloud Firestore (REST v1 — zero SDK) ---------- */
+/* Spark 무료 플랜 · Cloud Storage 없이 편지 문서(최대 1MB) 안에 사진까지 담아요.
+   apiKey는 Firebase Web의 공개 클라이언트 식별자입니다(비밀 키 아님). */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAEZqDzAlwq50wAOKi8gxUCNIwKTy98RL0",
+  authDomain: "sotong-app-d9d39.firebaseapp.com",
+  projectId: "sotong-app-d9d39",
+  storageBucket: "sotong-app-d9d39.firebasestorage.app",
+  messagingSenderId: "976404992484",
+  appId: "1:976404992484:web:3f09680ee523add6dc37f1"
+};
+const FIRESTORE_LETTERS_URL = `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents/letters`;
+const FS_SHARE_PAYLOAD_MAX = 750 * 1024; // JSON 페이로드 목표 상한 (문서 1MB 한도 안전 마진)
+
+function firestoreUrl(path = '') {
+  const sep = path ? (path.includes('?') ? '&' : '?') : '?';
+  return `${FIRESTORE_LETTERS_URL}${path}${sep}key=${encodeURIComponent(FIREBASE_CONFIG.apiKey)}`;
+}
+function randomIdChars(len) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  const out = [];
+  if (window.crypto && crypto.getRandomValues) {
+    const buf = new Uint8Array(64);
+    while (out.length < len) {
+      crypto.getRandomValues(buf);
+      for (let i = 0; i < buf.length && out.length < len; i++) {
+        if (buf[i] < 248) out.push(alphabet[buf[i] % 62]); // 62*4=248 → 모듈로 편향 제거
+      }
+    }
+  } else {
+    for (let i = 0; i < len; i++) out.push(alphabet[Math.floor(Math.random() * alphabet.length)]);
+  }
+  return out.join('');
+}
+function makeRemoteLetterId() { return randomIdChars(12); }  // Firestore 문서 ID (URL-safe)
+function makeCancelToken() { return randomIdChars(16); }     // 보내는 사람 브라우저가 쥐는 비밀 토큰
+
+function fsString(v) { return { stringValue: String(v == null ? '' : v) }; }
+function fsValueToJs(v) {
+  if (!v || typeof v !== 'object') return null;
+  if ('stringValue' in v) return v.stringValue;
+  if ('booleanValue' in v) return !!v.booleanValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return Number(v.doubleValue);
+  if ('timestampValue' in v) return v.timestampValue;
+  if ('nullValue' in v) return null;
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(fsValueToJs);
+  if ('mapValue' in v) {
+    const o = {};
+    const f = v.mapValue.fields || {};
+    for (const k in f) o[k] = fsValueToJs(f[k]);
+    return o;
+  }
+  return null;
+}
+function fsDocToData(doc) {
+  const out = {};
+  const f = (doc && doc.fields) || {};
+  for (const k in f) out[k] = fsValueToJs(f[k]);
+  return out;
+}
+function fetchWithTimeout(url, opts = {}, ms = 12000) {
+  if (typeof AbortController === 'undefined') return fetch(url, opts);
+  const ctrl = new AbortController();
+  const t = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, ms);
+  return fetch(url, Object.assign({}, opts, { signal: ctrl.signal })).then(
+    res => { clearTimeout(t); return res; },
+    err => { clearTimeout(t); throw err; }
+  );
+}
+async function firestoreCreateLetter(docId, fields) {
+  if (navigator.onLine === false) throw new Error('offline');
+  const res = await fetchWithTimeout(firestoreUrl(`?documentId=${encodeURIComponent(docId)}`), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields }),
+    cache: 'no-store',
+  });
+  if (!res.ok) throw new Error(`firestore-${res.status}`);
+  return res.json();
+}
+async function firestoreGetLetter(docId) {
+  if (navigator.onLine === false) throw new Error('offline');
+  const res = await fetchWithTimeout(firestoreUrl(`/${encodeURIComponent(docId)}`), { method: 'GET', cache: 'no-store' });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`firestore-${res.status}`);
+  return res.json();
+}
+async function firestoreCancelLetter(docId) {
+  if (navigator.onLine === false) throw new Error('offline');
+  const res = await fetchWithTimeout(firestoreUrl(`/${encodeURIComponent(docId)}?updateMask.fieldPaths=cancelled`), {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields: { cancelled: { booleanValue: true } } }),
+    cache: 'no-store',
+  });
+  if (!res.ok) throw new Error(`firestore-${res.status}`);
+  return res.json();
+}
+function remoteShareUrl(id) { return `${SOTONG_LIVE_BASE}#l=${id}`; }
+function remotePreviewUrl(id) { return `${location.href.split('#')[0]}#l=${id}`; }
+function letterToFsFields(letter, photosArr, cancelToken) {
+  const st = letter.stamp || {};
+  return {
+    title: fsString(letter.title || ''),
+    body: fsString(letter.body || ''),
+    arriveAt: fsString(letter.arriveAt),
+    createdAt: fsString(letter.createdAt),
+    direction: fsString(letter.direction),
+    senderName: fsString(fromNameOf(letter)),
+    recipient: fsString(letter.recipient || ''),
+    paperTone: fsString(letter.paperTone || 'ivory'),
+    sealColor: fsString(letter.seal.color),
+    sealName: fsString(letter.seal.name),
+    sealWord: fsString(letter.seal.word),
+    stampMood: fsString(st.mood || ''),
+    stampWeather: fsString(st.weather || ''),
+    stampNote: fsString(st.note || ''),
+    photosJson: fsString(JSON.stringify(photosArr || [])),
+    cancelled: { booleanValue: false },
+    cancelToken: fsString(cancelToken),
+  };
+}
+function letterFromRemote(d) {
+  let photos = [];
+  try {
+    const arr = JSON.parse(d.photosJson || '[]');
+    if (Array.isArray(arr)) photos = arr.filter(x => typeof x === 'string' && x);
+  } catch (e) { photos = []; }
+  const senderName = d.senderName || '안나';
+  const recipient = d.recipient || '소중한 사람';
+  const hasStamp = !!(d.stampMood || d.stampWeather || d.stampNote);
+  return {
+    id: 'shared',
+    direction: (d.direction && DIRECTIONS[d.direction]) ? d.direction : 'to_other',
+    title: d.title || '', body: d.body || '',
+    createdAt: d.createdAt || new Date().toISOString(),
+    arriveAt: d.arriveAt,
+    recipient, senderName,
+    paperTone: ['ivory', 'cream', 'kraft'].includes(d.paperTone) ? d.paperTone : 'ivory',
+    seal: {
+      color: d.sealColor || '#6B4F3B',
+      name: d.sealName || '브라운 클래식',
+      word: d.sealWord || '소통',
+    },
+    stamp: hasStamp ? { mood: d.stampMood || '', weather: d.stampWeather || '', note: d.stampNote || '' } : null,
+    photos,
+    lock: true, read: false, sample: false, shared: true,
+    toName: recipient, fromName: senderName,
+    remoteId: d.__id || '',
+    cancelled: !!d.cancelled,
+  };
+}
+
 /* ---------- state ---------- */
 let state = null;
 let draft = null;
@@ -879,10 +1039,12 @@ let pendingImport = null;
 let pendingPin = null;
 const ui = { tab: 'home', postboxFilter: 'all', archiveFilter: 'all', archiveQuery: '', writeStep: 1, writePhase: 'compose', locked: false, booted: false };
 let tickHandle = null;
+let sharedPollHandle = null;
 let envTimers = [];
 
 function clearTimers() {
   if (tickHandle) { clearInterval(tickHandle); tickHandle = null; }
+  if (sharedPollHandle) { clearInterval(sharedPollHandle); sharedPollHandle = null; }
   envTimers.forEach(t => clearTimeout(t));
   envTimers = [];
 }
@@ -1340,11 +1502,19 @@ function startReply(letter, span) {
 }
 
 function writeHTML() {
+  if (ui.writePhase === 'sealing') return sealingHTML();
   if (ui.writePhase === 'done' && writeResult) {
     const l = writeResult.letter;
     return l.direction === 'to_other' ? doneShareHTML(writeResult) : doneSelfHTML(l);
   }
   return composeHTML();
+}
+function sealingHTML() {
+  return `<div class="done-wrap" id="write-sealing" role="status" aria-live="polite">
+    <div class="done-badge" style="animation:softPulse 1.1s ease-in-out infinite">${icon('envelope')}</div>
+    <h2 class="done-title">편지를 봉인하고 있어요</h2>
+    <p class="done-sub">짧은 카톡 링크를 만들고 사진을 담는 중이에요.<br>잠시만 기다려 주세요...</p>
+  </div>`;
 }
 
 function composeHTML() {
@@ -1571,15 +1741,17 @@ function doneShareHTML(res) {
         </div>
       </div>
       <p class="hint">카카오톡 버튼을 누르면 카카오톡 공유 카드가 열려요. 오프라인 등 공유를 열 수 없는 환경에서는 공유 링크를 대신 복사해 드려요.</p>
+      ${res.remote ? `<p class="hint" id="share-remote-note" style="color:#5C6B52">짧은 링크 하나로 글은 길이 제한 없이, 사진도 함께 담겨요.</p>` : ''}
+      ${res.remoteError ? `<p class="hint" id="share-remote-error" style="color:#93493D">${esc(res.remoteErrorMsg || '')}</p>` : ''}
       ${res.photoOmitted ? `<p class="hint" style="color:#93493D">카카오톡 공유 링크 용량 제한(10KB) 때문에 텍스트만 먼저 담았어요. 사진은 편지에 그대로 보관돼 있어요.</p>` : ''}
-      <div class="link-box" id="share-link-text">${esc(res.link)}</div>
-      <div class="share-stack">
+      <div class="link-box" id="share-link-text">${esc(res.link || (res.remoteErrorMsg || '공유 링크를 만들지 못했어요.'))}</div>
+      ${res.link ? `<div class="share-stack">
         <button type="button" class="btn btn-kakao btn-block" data-act="kakao-share" id="kakao-share-btn">${icon('chat')} 카카오톡으로 보내기</button>
         <button type="button" class="btn btn-secondary btn-block btn-sm" data-act="copy-link" id="copy-link-btn">${icon('copy')} 공유 링크 복사</button>
         <button type="button" class="btn btn-secondary btn-block btn-sm" data-act="open-share-preview" id="preview-link-btn">${icon('envelope-open')} 받는 사람 화면 미리보기</button>
         <button type="button" class="btn btn-ghost btn-sm" data-act="system-share" id="system-share-btn">${icon('share')} 기기로 공유하기</button>
-      </div>
-      <p class="hint">공유 링크에는 이 편지의 내용이 담긴 데모용 주소예요. 받는 사람이 열면 도착 전에는 카운트다운 잠금, 도착 후에는 봉투 개봉 화면이 보여요.</p>
+      </div>` : ''}
+      <p class="hint">${res.remote ? '공유 링크는 짧은 주소(#l=…)예요.' : '공유 링크에는 이 편지의 내용이 담긴 긴 주소예요.'} 받는 사람이 열면 도착 전에는 카운트다운 잠금, 도착 후에는 봉투 개봉 화면이 보여요.</p>
     </section>
     <div class="done-actions">
       <button type="button" class="btn btn-secondary btn-block" data-act="go-postbox">우체통에서 보기</button>
@@ -1686,8 +1858,83 @@ async function handlePhotoFiles(fileList) {
   renderView();
 }
 
+/* ---------- Firestore 사진 압축: 문서 1MB 한도 안에 들어가도록 캔버스로 다시 인코딩 ---------- */
+async function encodeDataUrlWithBudget(dataUrl, budget, maxSide = 900) {
+  const img = await loadImageEl(dataUrl);
+  const nw = img.naturalWidth || img.width || maxSide;
+  const nh = img.naturalHeight || img.height || maxSide;
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d');
+  // 큰 쪽 ~900px, 품질 ~0.72부터 시작해 예산 안에 들어올 때까지 단계적으로 줄여요.
+  const steps = [
+    [maxSide, 0.72], [maxSide, 0.64], [maxSide, 0.56], [maxSide, 0.48],
+    [800, 0.60], [720, 0.58], [640, 0.55], [540, 0.52], [440, 0.50], [340, 0.48], [260, 0.45],
+  ];
+  let out = '';
+  for (let i = 0; i < steps.length; i++) {
+    const side = steps[i][0], q = steps[i][1];
+    const scale = Math.min(1, side / Math.max(nw, nh));
+    const cw = Math.max(1, Math.round(nw * scale));
+    const ch = Math.max(1, Math.round(nh * scale));
+    if (c.width !== cw) c.width = cw;
+    if (c.height !== ch) c.height = ch;
+    ctx.fillStyle = '#FFFDF9';
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.drawImage(img, 0, 0, cw, ch);
+    out = c.toDataURL('image/jpeg', q);
+    if (out.length <= budget) return out;
+  }
+  return out;
+}
+async function prepareSharePhotos(photos) {
+  const list = Array.isArray(photos) ? photos.filter(p => typeof p === 'string' && p) : [];
+  if (!list.length) return [];
+  try {
+    const per = Math.max(24000, Math.floor((FS_SHARE_PAYLOAD_MAX - 6000) / list.length));
+    let out = [];
+    for (const p of list) out.push(await encodeDataUrlWithBudget(p, per, 900));
+    let round = 0;
+    while (JSON.stringify(out).length > FS_SHARE_PAYLOAD_MAX && round < 4) {
+      round += 1;
+      const tighter = Math.max(12000, Math.floor(per * Math.pow(0.72, round)));
+      const next = [];
+      for (const p of out) next.push(await encodeDataUrlWithBudget(p, tighter, 900));
+      out = next;
+    }
+    return out;
+  } catch (e) {
+    return list.slice(); // 압축은 best-effort — 실패하면 원본 유지
+  }
+}
+
 /* ---------- sealing & share ---------- */
-function sealLetter() {
+let sealBusy = false;
+function remoteShareErrorResult(letter, err) {
+  const share = buildShareLink(letter);
+  const msg = String((err && err.message) || err || '');
+  const offline = navigator.onLine === false || /offline|failed to fetch|network|abort/i.test(msg);
+  const withinLimit = share.link.length <= 1800;
+  const res = {
+    letter,
+    link: withinLimit ? share.link : '',
+    previewLink: share.previewLink,
+    photoOmitted: share.photoOmitted,
+    remoteError: true,
+    offline,
+  };
+  if (withinLimit) {
+    res.remoteErrorMsg = offline
+      ? '지금은 오프라인이라 서버에 저장하지 못했어요. 대신 긴 링크(#open=)로 만들어 두었어요.'
+      : 'Firestore가 아직 응답하지 않아요. 잠시만 기다렸다가 다시 보내거나, 대신 만든 긴 링크(#open=)를 써 주세요.';
+  } else {
+    res.remoteErrorMsg = offline
+      ? '오프라인이라 서버에 저장하지 못했고, 대신 만든 긴 링크도 너무 길어 공유할 수 없어요. 연결된 상태로 다시 봉인해 주세요.'
+      : 'Firestore가 응답하지 않아 짧은 링크를 만들지 못했고, 대신 만든 긴 링크도 너무 길어요. 잠시 후 다시 봉인해 주세요.';
+  }
+  return res;
+}
+async function sealLetter() {
+  if (sealBusy) return;
   if (!draft.arriveAt) { showWizError('도착 날짜와 시각을 정해 주세요.'); return; }
   const letter = normalizeLetter({
     id: uid('ltr'),
@@ -1705,19 +1952,40 @@ function sealLetter() {
   const prev = state.letters.slice();
   state.letters.push(letter);
   if (!safeSaveWithRollback(prev)) return;
-  if (letter.direction === 'to_other') {
-    const share = buildShareLink(letter);
-    writeResult = { letter, link: share.link, photoOmitted: share.photoOmitted };
-  } else {
+  if (letter.direction !== 'to_other') {
     writeResult = { letter };
+    ui.writePhase = 'done';
+    renderView();
+    try { window.scrollTo(0, 0); } catch (e) {}
+    toast('편지가 봉인되었어요.');
+    return;
   }
-  ui.writePhase = 'done';
+  // 다른 사람에게 보내는 예약 편지 → Firestore 저장 후 #l=<id> 짧은 링크 생성
+  sealBusy = true;
+  ui.writePhase = 'sealing';
   renderView();
   try { window.scrollTo(0, 0); } catch (e) {}
-  if (letter.direction === 'to_other' && writeResult && writeResult.photoOmitted) {
-    toast('편지가 봉인되었어요. 카카오톡 공유 링크 용량 제한(10KB) 때문에 사진은 빼고 텍스트만 담았어요.', 3600);
-  } else {
-    toast(letter.direction === 'to_other' ? '편지가 봉인되었어요. 공유 링크가 만들어졌어요.' : '편지가 봉인되었어요.');
+  try {
+    const remoteId = makeRemoteLetterId();
+    const cancelToken = makeCancelToken();
+    const photos = await prepareSharePhotos(letter.photos);
+    await firestoreCreateLetter(remoteId, letterToFsFields(letter, photos, cancelToken));
+    letter.remoteId = remoteId;
+    letter.cancelToken = cancelToken;
+    saveState();
+    writeResult = { letter, link: remoteShareUrl(remoteId), previewLink: remotePreviewUrl(remoteId), remote: true, remoteId };
+    ui.writePhase = 'done';
+    renderView();
+    try { window.scrollTo(0, 0); } catch (e) {}
+    toast('편지가 봉인되었어요! 짧은 카톡 링크가 만들어졌어요.', 2800);
+  } catch (err) {
+    writeResult = remoteShareErrorResult(letter, err);
+    ui.writePhase = 'done';
+    renderView();
+    try { window.scrollTo(0, 0); } catch (e) {}
+    toast(writeResult.remoteErrorMsg, 4200);
+  } finally {
+    sealBusy = false;
   }
 }
 function safeSaveWithRollback(prev) {
@@ -2293,33 +2561,55 @@ async function askDeleteLetter(id) {
 async function askCancelReservation(id) {
   const l = state.letters.find(x => x.id === id);
   if (!l) return;
+  const hasRemote = !!l.remoteId;
   const ok = await showConfirm({
     title: '예약을 취소할까요?',
-    text: '예약을 취소하면 봉인된 편지가 삭제돼요.<br>되돌릴 수 없어요.',
+    text: hasRemote
+      ? '예약을 취소하면 상대방 링크에서도 편지가 취소돼요.<br>상대방 화면에 취소 안내가 표시돼요. 되돌릴 수 없어요.'
+      : '예약을 취소하면 봉인된 편지가 삭제돼요.<br>되돌릴 수 없어요.',
     confirmLabel: '예약 취소', cancelLabel: '취소', danger: true, iconName: 'x',
   });
   if (!ok) return;
+  if (hasRemote) {
+    try {
+      await firestoreCancelLetter(l.remoteId);
+    } catch (e) {
+      toast(navigator.onLine === false
+        ? '지금은 오프라인이라 예약을 취소하지 못했어요. 연결 후 다시 시도해 주세요.'
+        : '서버에 연결하지 못해 예약을 취소하지 못했어요. 잠시 후 다시 시도해 주세요.', 3600);
+      return;
+    }
+  }
   state.letters = state.letters.filter(x => x.id !== id);
   saveState();
   const cd = document.getElementById('countdown-modal'); if (cd) cd.remove();
   syncBodyLock();
   if (ui.booted && !ui.locked) renderView();
-  toast('예약을 취소했어요.');
+  toast(hasRemote ? '예약을 취소했어요. 상대방 화면에도 취소 안내가 표시돼요.' : '예약을 취소했어요.', hasRemote ? 3200 : 2400);
 }
 
-/* ---------- recipient shared view (#open=) ---------- */
+/* ---------- recipient shared view (#open= · #l=) ---------- */
+let sharedLoadToken = 0;
+let sharedRetryId = null;
 function sharedTopHTML() {
   return `<div class="shared-top">
       <div class="shared-brand"><span class="brand-mark">${icon('envelope')}</span><span class="brand-name">소통</span></div>
       <div class="shared-tag">${TAGLINE}</div>
     </div>`;
 }
-function handleSharedHash(raw) {
+function sharedShellOpen() {
   clearTimers();
   playEnvelopeOpen._busy = false;
   document.getElementById('app').style.display = 'none';
   const sr = document.getElementById('shared-root');
   sr.hidden = false;
+  document.body.classList.add('no-scroll');
+  return sr;
+}
+function handleSharedHash(raw) {
+  sharedLoadToken += 1;
+  sharedRetryId = null;
+  sharedShellOpen();
   let p = null;
   try { p = JSON.parse(b64urlDecode(decodeURIComponent(raw))); } catch (e) { p = null; }
   if (!p || p.v !== 1 || typeof p.a !== 'string' || typeof p.t !== 'string' || isNaN(new Date(p.a).getTime())) {
@@ -2334,6 +2624,117 @@ function renderShared(p) {
   document.body.classList.add('no-scroll');
   if (new Date(sharedLetter.arriveAt).getTime() > Date.now()) renderSharedLocked();
   else renderSharedArrived();
+}
+function renderSharedLetter(l) {
+  sharedPayload = null;
+  sharedLetter = l;
+  document.body.classList.add('no-scroll');
+  if (new Date(sharedLetter.arriveAt).getTime() > Date.now()) renderSharedLocked();
+  else renderSharedArrived();
+}
+/* ---------- recipient shared view (#l=<firestore id>) ---------- */
+function renderSharedLoading() {
+  const sr = sharedShellOpen();
+  sr.innerHTML = `<div class="shared-inner">
+    ${sharedTopHTML()}
+    <div class="shared-main">
+      <div class="shared-loading" id="shared-loading" role="status" aria-live="polite">
+        <div class="done-badge">${icon('envelope')}</div>
+        <p class="shared-eyebrow">FINDING YOUR LETTER</p>
+        <h1 class="shared-title" style="margin-top:0">편지를 찾고 있어요...</h1>
+        <p class="shared-sub">잠시만 기다려 주세요.<br>봉인이 풀릴 준비를 하고 있어요.</p>
+        <span class="shared-loading-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      </div>
+    </div>
+    <div class="shared-foot"><b>소통 · SOTONG</b><br>${TAGLINE}</div>
+  </div>`;
+}
+function renderSharedNotFound() {
+  const sr = sharedShellOpen();
+  sr.innerHTML = `<div class="shared-inner">
+    ${sharedTopHTML()}
+    <div class="shared-main">
+      <div class="modal-ico">${icon('info')}</div>
+      <h1 class="shared-title" id="shared-title">편지를 찾을 수 없어요</h1>
+      <p class="shared-sub">삭제되었거나 잘못된 링크예요.<br>보낸 분에게 링크를 다시 받아 보세요.</p>
+      <button type="button" class="btn btn-primary" data-act="cta-home" id="cta-home-btn">${icon('pen')} 나도 소통으로 편지 보내기</button>
+    </div>
+    <div class="shared-foot"><b>소통 · SOTONG</b><br>${TAGLINE}</div>
+  </div>`;
+}
+function renderSharedCancelled() {
+  const sr = sharedShellOpen();
+  sr.innerHTML = `<div class="shared-inner">
+    ${sharedTopHTML()}
+    <div class="shared-main">
+      <div class="modal-ico" style="background:#F3E3DC;color:#93493D">${icon('x')}</div>
+      <p class="shared-eyebrow">CANCELLED LETTER</p>
+      <h1 class="shared-title" id="shared-title">보내신 분이 예약을 취소한 편지예요</h1>
+      <p class="shared-sub">도착 예정이었던 편지가 취소되어<br>더 이상 열 수 없어요.</p>
+      <button type="button" class="btn btn-primary" data-act="cta-home" id="cta-home-btn">${icon('pen')} 나도 소통으로 편지 보내기</button>
+    </div>
+    <div class="shared-foot"><b>소통 · SOTONG</b><br>${TAGLINE}</div>
+  </div>`;
+}
+function renderSharedLoadError(retryId) {
+  sharedRetryId = retryId || null;
+  const sr = sharedShellOpen();
+  sr.innerHTML = `<div class="shared-inner">
+    ${sharedTopHTML()}
+    <div class="shared-main">
+      <div class="modal-ico">${icon('cloud')}</div>
+      <h1 class="shared-title" id="shared-title">편지를 불러오지 못했어요</h1>
+      <p class="shared-sub">네트워크 연결을 확인하고<br>다시 시도해 주세요.</p>
+      <button type="button" class="btn btn-primary" data-act="retry-shared" id="retry-shared-btn">${icon('clock')} 다시 시도</button>
+      <button type="button" class="btn btn-ghost" style="margin-top:8px" data-act="cta-home">${icon('pen')} 나도 소통으로 편지 보내기</button>
+    </div>
+    <div class="shared-foot"><b>소통 · SOTONG</b><br>${TAGLINE}</div>
+  </div>`;
+}
+async function handleRemoteSharedHash(rawId) {
+  const token = ++sharedLoadToken;
+  const docId = String(rawId || '').trim();
+  sharedRetryId = docId;
+  renderSharedLoading();
+  if (!/^[A-Za-z0-9_-]{4,64}$/.test(docId)) { renderSharedNotFound(); return; }
+  try {
+    const doc = await firestoreGetLetter(docId);
+    if (token !== sharedLoadToken) return;
+    if (!doc) { renderSharedNotFound(); return; }
+    const d = fsDocToData(doc);
+    d.__id = docId;
+    if (d.cancelled === true) { renderSharedCancelled(); return; }
+    if (typeof d.arriveAt !== 'string' || !d.arriveAt || isNaN(new Date(d.arriveAt).getTime())) { renderSharedNotFound(); return; }
+    renderSharedLetter(letterFromRemote(d));
+  } catch (e) {
+    if (token !== sharedLoadToken) return;
+    renderSharedLoadError(docId);
+  }
+}
+/* 봉인된 공유 편지: 도착 시각에 다시 확인하고, 보는 동안에도 취소 여부를 가볍게 확인해요 */
+async function refreshRemoteSharedBeforeOpen(l) {
+  try {
+    const doc = await firestoreGetLetter(l.remoteId);
+    if (!doc) { renderSharedNotFound(); return; }
+    const d = fsDocToData(doc);
+    if (d.cancelled === true) { renderSharedCancelled(); return; }
+  } catch (e) { /* 네트워크 오류면 열 수 있는 편지 그대로 보여줘요 */ }
+  renderSharedArrived();
+}
+function startRemoteCancelPoll(l) {
+  if (!l || !l.remoteId) return;
+  if (sharedPollHandle) { clearInterval(sharedPollHandle); sharedPollHandle = null; }
+  sharedPollHandle = setInterval(async () => {
+    if (!sharedLetter || sharedLetter.remoteId !== l.remoteId || document.getElementById('shared-root').hidden) {
+      clearInterval(sharedPollHandle); sharedPollHandle = null; return;
+    }
+    try {
+      const doc = await firestoreGetLetter(l.remoteId);
+      if (!doc) { clearInterval(sharedPollHandle); sharedPollHandle = null; renderSharedNotFound(); return; }
+      const d = fsDocToData(doc);
+      if (d.cancelled === true) { clearInterval(sharedPollHandle); sharedPollHandle = null; renderSharedCancelled(); }
+    } catch (e) { /* 조용히 다음 주기에 다시 확인 */ }
+  }, 15000);
 }
 function renderSharedLocked() {
   clearTimers();
@@ -2356,9 +2757,15 @@ function renderSharedLocked() {
     const rem = new Date(l.arriveAt).getTime() - Date.now();
     const grid = document.getElementById('shared-cd');
     if (!grid) { clearInterval(tickHandle); tickHandle = null; return; }
-    if (rem <= 0) { clearInterval(tickHandle); tickHandle = null; renderSharedArrived(); return; }
+    if (rem <= 0) {
+      clearInterval(tickHandle); tickHandle = null;
+      if (l.remoteId) refreshRemoteSharedBeforeOpen(l);
+      else renderSharedArrived();
+      return;
+    }
     grid.innerHTML = cdCellsHTML(rem);
   }, 500);
+  startRemoteCancelPoll(l);
 }
 function renderSharedArrived() {
   clearTimers();
@@ -2397,6 +2804,8 @@ function renderSharedError() {
 }
 function enterMainFromShared() {
   clearTimers();
+  sharedLoadToken += 1;
+  sharedRetryId = null;
   const sr = document.getElementById('shared-root');
   sr.hidden = true; sr.innerHTML = '';
   sharedPayload = null; sharedLetter = null;
@@ -2478,6 +2887,7 @@ async function sendKakaoShare() {
   if (!writeResult) return;
   const letter = writeResult.letter;
   const shareUrl = writeResult.link;
+  if (!shareUrl) { toast('공유 링크를 만들지 못했어요. 네트워크 확인 후 다시 봉인해 주세요.', 3200); return; }
   const arrived = isArrived(letter);
   // 모바일 카카오톡 패킷 제한(10KB): shareUrl이 카드 안에 4번 반복되므로 2000자를 넘으면 전송하지 않고 링크 복사로 대체
   if (shareUrl.length > 2000) {
@@ -2510,11 +2920,13 @@ async function sendKakaoShare() {
 }
 async function copyShareLink() {
   if (!writeResult) return;
+  if (!writeResult.link) { toast('복사할 공유 링크가 없어요. 네트워크 확인 후 다시 봉인해 주세요.', 3000); return; }
   const ok = await copyText(writeResult.link);
   toast(ok ? '공유 링크를 복사했어요.' : '링크를 길게 눌러 직접 복사해 주세요.');
 }
 async function systemShare() {
   if (!writeResult) return;
+  if (!writeResult.link) { toast('공유할 링크가 없어요. 네트워크 확인 후 다시 봉인해 주세요.', 3000); return; }
   if (navigator.share) {
     try {
       await navigator.share({ title: `소통(SOTONG) · ${TAGLINE}`, text: '안나님이 보낸 미래의 편지가 도착 예정이에요', url: writeResult.link });
@@ -2933,7 +3345,7 @@ function settingsHTML() {
       <div class="info-row"><span>문의</span><span>jellyfish202526@gmail.com</span></div>
       <div class="info-row"><span>버전</span><span>v1.0 (프로토타입)</span></div>
     </div>
-    <p class="set-note">이 프로토타입은 모든 데이터를 이 브라우저(localStorage)에만 저장해요. 공유 링크(#open=…)는 편지 내용을 링크 안에 담아 미리 보여 주는 데모용 방식이에요.</p>
+    <p class="set-note">내 편지는 이 브라우저(localStorage)에만 저장돼요. 카카오톡으로 보내는 예약 편지는 짧은 링크(#l=…)로 Firebase Firestore에 저장되어, 상대방이 어떤 기기에서 열어도 같은 편지를 볼 수 있어요.</p>
 
     <p class="eyebrow" style="margin:20px 2px 0">샘플 데이터</p>
     <div class="set-group" id="set-sample-group">
@@ -3002,6 +3414,7 @@ function onClickDelegated(e) {
     case 'ask-delete-current': if (currentLetter && !currentLetter.shared) askDeleteLetter(currentLetter.id); break;
     case 'reply': if (currentLetter) startReply(currentLetter, el.dataset.span); break;
     case 'cta-home': enterMainFromShared(); break;
+    case 'retry-shared': if (sharedRetryId) handleRemoteSharedHash(sharedRetryId); break;
     case 'ask-delete': askDeleteLetter(el.dataset.id); break;
     case 'ask-cancel': askCancelReservation(el.dataset.id); break;
     case 'open-from-countdown': {
@@ -3100,6 +3513,7 @@ function onKeyDown(e) {
 function onHashChange() {
   const h = location.hash || '';
   if (h.startsWith('#open=')) handleSharedHash(h.slice(6));
+  else if (h.startsWith('#l=')) handleRemoteSharedHash(h.slice(3));
 }
 
 function bindGlobalEvents() {
@@ -3143,6 +3557,10 @@ function boot() {
     handleSharedHash(hash.slice(6));
     return;
   }
+  if (hash.startsWith('#l=')) {
+    handleRemoteSharedHash(hash.slice(3));
+    return;
+  }
   startMainApp();
 }
 
@@ -3154,6 +3572,11 @@ window.__sotong = {
   buildShareLink: (l) => buildShareLink(normalizeLetter(l)),
   letterFromPayload,
   getState: () => JSON.parse(JSON.stringify(state || {})),
+  makeRemoteLetterId, makeCancelToken,
+  firestoreGetLetter, firestoreCancelLetter, firestoreCreateLetter,
+  letterToFsFields, letterFromRemote, fsDocToData,
+  prepareSharePhotos,
+  getWriteResult: () => (writeResult ? JSON.parse(JSON.stringify(writeResult)) : null),
 };
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
