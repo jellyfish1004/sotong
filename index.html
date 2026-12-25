@@ -419,7 +419,7 @@ h1, h2, h3, p { margin-top: 0; }
 .overlay-root > *{ pointer-events: auto; }
 .env-overlay{ position: fixed; inset: 0; overflow-y: auto; background-color: var(--beige-2); background-image: var(--grain); }
 .env-overlay-inner{ max-width: 430px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; align-items: center; padding: 0 22px 40px; }
-.env-top{ width: 100%; display: flex; justify-content: center; padding: 18px 0 4px; }
+.env-top{ position: relative; width: 100%; display: flex; justify-content: center; padding: 18px 44px 4px; }
 .env-top-stamp{ display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,253,249,.65); font-size: 10.5px; color: var(--brown-lt); letter-spacing: .02em; font-weight: 600; }
 .env-top-stamp .icon{ width: 13px; height: 13px; }
 .env-stage{ flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 14px 0 30px; text-align: center; }
@@ -429,6 +429,26 @@ h1, h2, h3, p { margin-top: 0; }
 .env-open-btn{ margin-top: 34px; width: 100%; max-width: 250px; }
 .env-hint{ font-size: 11.5px; color: var(--muted); margin: 12px 0 0; }
 .env-seal[data-act]{ cursor: pointer; }
+
+/* ---------- envelope opening magic: sound toggle, paper dust, ink reveal ---------- */
+.env-sound-toggle{ position: absolute; right: 0; top: 10px; width: 36px; height: 36px; padding: 0; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line); background: rgba(255,253,249,.82); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: var(--brown); cursor: pointer; box-shadow: 0 4px 12px rgba(84,60,44,.08); transition: background .18s, color .18s, transform .18s; }
+.env-sound-toggle .icon{ width: 17px; height: 17px; }
+.env-sound-toggle:active{ transform: scale(.94); }
+.env-sound-toggle.off{ color: #A6968A; background: rgba(244,236,225,.72); }
+.env-particles{ position: absolute; inset: 0; z-index: 7; pointer-events: none; }
+.env-particle{ position: absolute; display: block; opacity: 0; pointer-events: none; will-change: transform, opacity; animation: envFloat var(--dur, 1800ms) cubic-bezier(.16,.6,.3,1) var(--delay, 0ms) both; }
+.env-particle.circle{ border-radius: 50%; box-shadow: 0 0 5px rgba(216,180,110,.35); }
+.env-particle.sparkle{ clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); filter: drop-shadow(0 0 3px rgba(216,180,110,.55)); }
+.env-particle.petal{ border-radius: 62% 38% 55% 45% / 52% 48% 52% 48%; box-shadow: 0 0 4px rgba(223,196,181,.38); }
+@keyframes envFloat{
+  0%{ opacity: 0; transform: translate(-50%, -50%) translate3d(0, 8px, 0) scale(.3) rotate(0deg); }
+  12%{ opacity: var(--o, .85); }
+  45%{ opacity: var(--o, .85); transform: translate(-50%, -50%) translate3d(calc(var(--x1, 0px) + var(--sway, 0px)), var(--y1, -70px), 0) scale(var(--s1, 1)) rotate(calc(var(--rot, 90deg) * .5)); }
+  75%{ opacity: calc(var(--o, .85) * .6); }
+  100%{ opacity: 0; transform: translate(-50%, -50%) translate3d(calc(var(--x2, 0px) - var(--sway, 0px)), var(--y2, -150px), 0) scale(calc(var(--s1, 1) * .8)) rotate(var(--rot, 90deg)); }
+}
+.letter-reveal .rv{ opacity: 0; transform: translateY(10px); animation: letterRise .62s cubic-bezier(.22,.72,.24,1) var(--rv-delay, 0ms) forwards; }
+@keyframes letterRise{ from{ opacity: 0; transform: translateY(10px); } to{ opacity: 1; transform: translateY(0); } }
 
 .letter-overlay{ position: fixed; inset: 0; overflow-y: auto; background-color: var(--bg); background-image: var(--grain); z-index: 62; animation: fadeIn .35s ease; }
 .letter-topbar{ position: sticky; top: 0; z-index: 5; max-width: 430px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 8px; background: linear-gradient(var(--bg) 72%, rgba(251,248,243,0)); }
@@ -583,6 +603,8 @@ h1, h2, h3, p { margin-top: 0; }
 
 @media (prefers-reduced-motion: reduce){
   *, *::before, *::after{ animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  .letter-reveal .rv{ animation: none !important; opacity: 1 !important; transform: none !important; }
+  .env-particle, .env-particles{ display: none !important; animation: none !important; }
 }
 </style>
 </head>
@@ -634,6 +656,8 @@ h1, h2, h3, p { margin-top: 0; }
   <symbol id="i-backspace" viewBox="0 0 24 24"><path d="M9 5h11v14H9l-5-7z"/><path d="M12.5 9.5l5 5M17.5 9.5l-5 5"/></symbol>
   <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7A2.5 2.5 0 0 1 17.5 16H11l-4.5 3.5V16H6.5A2.5 2.5 0 0 1 4 13.5z"/><path d="M8.5 9h7M8.5 12h4.5"/></symbol>
   <symbol id="i-heart-fill" viewBox="0 0 24 24"><path d="M12 20s-7.2-4.4-7.2-9.5A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7.2 2.5C19.2 15.6 12 20 12 20z" fill="currentColor"/></symbol>
+  <symbol id="i-sound-on" viewBox="0 0 24 24"><path d="M4 9.5v5h3.2l4.3 3.4V6.1L7.2 9.5z"/><path d="M15.2 9.2a4 4 0 0 1 0 5.6"/><path d="M17.8 6.8a7.4 7.4 0 0 1 0 10.4"/></symbol>
+  <symbol id="i-sound-off" viewBox="0 0 24 24"><path d="M4 9.5v5h3.2l4.3 3.4V6.1L7.2 9.5z"/><path d="M15.5 9.5l5 5"/><path d="M20.5 9.5l-5 5"/></symbol>
 </svg>
 
 <!-- main app -->
@@ -1881,12 +1905,12 @@ function sheetHTML(l, mode) {
   const dirIcon = isShared ? 'envelope-open' : (l.direction === 'from_future' ? 'feather' : l.direction === 'to_other' ? 'share' : 'send');
   const dirText = isShared ? '미래의 편지' : dirLabel(l);
   const tone = ['ivory', 'cream', 'kraft'].includes(l.paperTone) ? l.paperTone : 'ivory';
-  return `<article class="sheet tone-${tone}" id="letter-sheet">
+  return `<article class="sheet tone-${tone} letter-reveal" id="letter-sheet">
     <div class="sheet-head">
-      <span class="sheet-dir">${icon(dirIcon)} ${esc(dirText)}${l.replyTo ? ` · <span style="color:var(--brown);font-weight:800">RE: ${esc(l.replyTo.title)}</span>` : ''}</span>
-      <h1 class="sheet-title" id="letter-title">${esc(l.title)}</h1>
-      <div class="sheet-meta"><span>쓴 날 ${fmtYMD(l.createdAt)}</span><span>도착한 날 ${fmtYMD(l.arriveAt)}</span></div>
-      <div class="sheet-stamps">
+      <span class="sheet-dir rv" style="--rv-delay:0ms">${icon(dirIcon)} ${esc(dirText)}${l.replyTo ? ` · <span style="color:var(--brown);font-weight:800">RE: ${esc(l.replyTo.title)}</span>` : ''}</span>
+      <h1 class="sheet-title rv" id="letter-title" style="--rv-delay:120ms">${esc(l.title)}</h1>
+      <div class="sheet-meta rv" style="--rv-delay:240ms"><span>쓴 날 ${fmtYMD(l.createdAt)}</span><span>도착한 날 ${fmtYMD(l.arriveAt)}</span></div>
+      <div class="sheet-stamps rv" style="--rv-delay:240ms">
         <div class="ss-left">
           <span class="seal-chip"><i style="--c:${esc(l.seal.color)}"></i>${esc(l.seal.name)} · ${esc(l.seal.word)}</span>
           <span class="badge badge-muted" style="font-weight:600">To. ${esc(toName)} · From. ${esc(fromName)}</span>
@@ -1894,13 +1918,13 @@ function sheetHTML(l, mode) {
         ${l.stamp ? stampBadgeHTML(l.stamp) : ''}
       </div>
     </div>
-    <div class="sheet-body" id="letter-body">${esc(l.body)}</div>
-    ${photos.length ? `<div class="sheet-photos ${photos.length === 1 ? 'single' : ''}" id="letter-photos">${photos.map((p, i) => `<button type="button" data-act="zoom-photo" data-idx="${i}" aria-label="사진 ${i + 1} 크게 보기"><img src="${p}" alt="편지에 첨부된 사진 ${i + 1}"></button>`).join('')}</div>` : ''}
-    <div class="sheet-sign">From. ${esc(fromName)}</div>
+    <div class="sheet-body rv" id="letter-body" style="--rv-delay:380ms">${esc(l.body)}</div>
+    ${photos.length ? `<div class="sheet-photos rv ${photos.length === 1 ? 'single' : ''}" id="letter-photos" style="--rv-delay:540ms">${photos.map((p, i) => `<button type="button" data-act="zoom-photo" data-idx="${i}" aria-label="사진 ${i + 1} 크게 보기"><img src="${p}" alt="편지에 첨부된 사진 ${i + 1}"></button>`).join('')}</div>` : ''}
+    <div class="sheet-sign rv" style="--rv-delay:540ms">From. ${esc(fromName)}</div>
   </article>`;
 }
 function mailboxFooterHTML(l) {
-  return `<section class="reply-box" id="reply-box">
+  return `<section class="reply-box rv" id="reply-box" style="--rv-delay:680ms">
     <p class="reply-title">이 마음에 답장을 남겨 볼까요?</p>
     <button type="button" class="btn btn-primary btn-block" data-act="reply" data-span="1y" id="reply-1y-btn">${icon('reply')} 이 편지에 1년 뒤 답장 쓰기</button>
     <div class="reply-quick">
@@ -1912,7 +1936,7 @@ function mailboxFooterHTML(l) {
   </section>`;
 }
 function sharedFooterHTML() {
-  return `<section class="reply-box shared-cta" id="shared-cta">
+  return `<section class="reply-box shared-cta rv" id="shared-cta" style="--rv-delay:680ms">
     <p class="reply-title">마음이 닿았다면, 당신도 한 통 보내 볼까요?</p>
     <button type="button" class="btn btn-primary btn-block" data-act="cta-home" id="cta-home-btn">${icon('pen')} 나도 소통으로 편지 보내기</button>
     <div class="reply-quick"><span>${TAGLINE}</span></div>
@@ -1925,7 +1949,7 @@ function letterOverlayHTML(letter, mode) {
       <button type="button" class="letter-back" data-act="letter-close" id="letter-close-btn">${icon('chev-l')} ${isShared ? '봉투 닫기' : '다시 봉투에 넣기'}</button>
       ${isShared ? `<span class="badge badge-muted" style="font-weight:700">${icon('envelope-open', 'xs')} FROM. ${esc(letter.fromName || '안나')}</span>` : `<button type="button" class="icon-btn danger" data-act="ask-delete-current" id="letter-delete-btn" aria-label="편지 삭제">${icon('trash')}</button>`}
     </div>
-    <div class="letter-wrap" id="letter-wrap">
+    <div class="letter-wrap letter-reveal" id="letter-wrap">
       ${sheetHTML(letter, mode)}
       ${isShared ? sharedFooterHTML() : mailboxFooterHTML(letter)}
     </div>
@@ -1961,7 +1985,7 @@ function openEnvelopeOverlay(letter, opts = {}) {
   const host = isShared ? document.getElementById('shared-root') : document.getElementById('overlay-root');
   host.innerHTML = `<div class="env-overlay" id="env-overlay" role="dialog" aria-modal="true" aria-label="편지 봉투 열기">
     <div class="env-overlay-inner">
-      <div class="env-top"><span class="env-top-stamp">${icon('stamp')} 소통 · ${TAGLINE}</span></div>
+      <div class="env-top"><span class="env-top-stamp">${icon('stamp')} 소통 · ${TAGLINE}</span>${envSoundToggleHTML()}</div>
       <div class="env-stage">
         <p class="env-caption">${esc(cap)}</p>
         <p class="env-caption-sub">${fmtDateTime(letter.arriveAt)} · To. ${esc(toName)}</p>
@@ -1972,6 +1996,149 @@ function openEnvelopeOverlay(letter, opts = {}) {
     </div>
   </div>`;
   document.body.classList.add('no-scroll');
+}
+/* ---------- envelope opening magic: sound (Web Audio), toggle, haptics, paper dust ---------- */
+const ENV_SOUND_KEY = 'sotong_env_sound';
+let envAudioCtx = null;
+function envSoundOn() {
+  try { return localStorage.getItem(ENV_SOUND_KEY) !== 'off'; } catch (e) { return true; }
+}
+function envSoundToggleHTML() {
+  const on = envSoundOn();
+  return `<button type="button" class="env-sound-toggle${on ? '' : ' off'}" data-act="toggle-env-sound" id="env-sound-toggle" aria-pressed="${on ? 'true' : 'false'}" aria-label="봉투 여는 소리 ${on ? '끄기' : '켜기'}" title="봉투 여는 소리 ${on ? '켜짐' : '꺼짐'}">${icon(on ? 'sound-on' : 'sound-off')}</button>`;
+}
+function getEnvAudioCtx() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!envAudioCtx) envAudioCtx = new AC();
+    if (envAudioCtx.state === 'suspended' && envAudioCtx.resume) { try { envAudioCtx.resume(); } catch (e) {} }
+    return envAudioCtx;
+  } catch (e) { return null; }
+}
+function toggleEnvSound() {
+  const next = !envSoundOn();
+  try { localStorage.setItem(ENV_SOUND_KEY, next ? 'on' : 'off'); } catch (e) {}
+  $$('.env-sound-toggle').forEach(b => { b.outerHTML = envSoundToggleHTML(); });
+  if (next) playEnvSoundTick();
+  toast(next ? '봉투 여는 소리를 켰어요.' : '봉투 여는 소리를 껐어요.', 1700);
+}
+function playEnvSoundTick() {
+  if (!envSoundOn()) return;
+  try {
+    const ctx = getEnvAudioCtx();
+    if (!ctx) return;
+    const t0 = ctx.currentTime + 0.01;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(659.25, t0);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.045, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.36);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(t0); o.stop(t0 + 0.4);
+  } catch (e) {}
+}
+function playEnvSound(chimeAt = 1.25) {
+  if (!envSoundOn()) return;
+  try {
+    const ctx = getEnvAudioCtx();
+    if (!ctx) return;
+    const t0 = ctx.currentTime + 0.01;
+    const master = ctx.createGain();
+    master.gain.value = 0.55;
+    master.connect(ctx.destination);
+
+    /* 1) soft wax-seal pop (~80ms) */
+    const pop = ctx.createOscillator();
+    const popG = ctx.createGain();
+    pop.type = 'triangle';
+    pop.frequency.setValueAtTime(235, t0);
+    pop.frequency.exponentialRampToValueAtTime(118, t0 + 0.07);
+    popG.gain.setValueAtTime(0.0001, t0);
+    popG.gain.exponentialRampToValueAtTime(0.16, t0 + 0.008);
+    popG.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.085);
+    pop.connect(popG); popG.connect(master);
+    pop.start(t0); pop.stop(t0 + 0.1);
+
+    /* 2) warm paper rustle — bandpass-filtered pink-ish noise, sweeping gently upward */
+    const dur = 0.48;
+    const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let b0 = 0, b1 = 0, b2 = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      b0 = 0.99765 * b0 + w * 0.0990460;
+      b1 = 0.96300 * b1 + w * 0.2965164;
+      b2 = 0.57000 * b2 + w * 1.0526913;
+      data[i] = (b0 + b1 + b2 + w * 0.1848) * 0.2;
+    }
+    const rustle = ctx.createBufferSource();
+    rustle.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 0.9;
+    bp.frequency.setValueAtTime(780, t0 + 0.05);
+    bp.frequency.linearRampToValueAtTime(1850, t0 + 0.05 + dur);
+    const rg = ctx.createGain();
+    rg.gain.setValueAtTime(0.0001, t0 + 0.05);
+    rg.gain.exponentialRampToValueAtTime(0.11, t0 + 0.14);
+    rg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.05 + dur);
+    rustle.connect(bp); bp.connect(rg); rg.connect(master);
+    rustle.start(t0 + 0.05); rustle.stop(t0 + 0.05 + dur + 0.05);
+
+    /* 3) tiny warm chime chord when the letter fully unfolds */
+    const chimeG = ctx.createGain();
+    chimeG.gain.value = 0.05;
+    chimeG.connect(master);
+    const ct = t0 + chimeAt;
+    [523.25, 659.25, 783.99].forEach((f, i) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      const st = ct + i * 0.06;
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(f, st);
+      g.gain.setValueAtTime(0.0001, st);
+      g.gain.exponentialRampToValueAtTime(1, st + 0.07);
+      g.gain.exponentialRampToValueAtTime(0.0001, st + 1.15);
+      o.connect(g); g.connect(chimeG);
+      o.start(st); o.stop(st + 1.25);
+    });
+  } catch (e) {}
+}
+function spawnEnvelopeParticles(env) {
+  if (!env) return;
+  try {
+    const old = env.querySelector('.env-particles');
+    if (old) old.remove();
+    const wrap = document.createElement('div');
+    wrap.className = 'env-particles';
+    wrap.setAttribute('aria-hidden', 'true');
+    const colors = ['#D8B46E', '#E8D09E', '#FFFDF7', '#DFC4B5', '#E8D09E', '#D8B46E'];
+    const shapes = ['circle', 'sparkle', 'petal', 'circle', 'sparkle', 'circle'];
+    const total = 28;
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < total; i++) {
+      const p = document.createElement('i');
+      const shape = shapes[i % shapes.length];
+      const size = shape === 'sparkle' ? 5 + Math.random() * 6 : 4 + Math.random() * 7;
+      const spread = (Math.random() - 0.5) * (46 + Math.random() * 104);
+      const x1 = spread * 0.82;
+      const x2 = spread * 1.18 + (Math.random() - 0.5) * 26;
+      const y1 = -(36 + Math.random() * 76);
+      const y2 = -(112 + Math.random() * 96);
+      const dur = 1.4 + Math.random() * 0.8;
+      const delay = Math.random() * 0.3;
+      p.className = 'env-particle ' + shape;
+      p.style.cssText = `left:${(50 + (Math.random() - 0.5) * 44).toFixed(1)}%;top:${(48 + Math.random() * 8).toFixed(1)}%;width:${size.toFixed(1)}px;height:${size.toFixed(1)}px;background:${colors[i % colors.length]};--x1:${x1.toFixed(1)}px;--y1:${y1.toFixed(1)}px;--x2:${x2.toFixed(1)}px;--y2:${y2.toFixed(1)}px;--sway:${((Math.random() - 0.5) * 38).toFixed(1)}px;--dur:${dur.toFixed(2)}s;--delay:${delay.toFixed(2)}s;--o:${(0.55 + Math.random() * 0.38).toFixed(2)};--s1:${(0.8 + Math.random() * 0.7).toFixed(2)};--rot:${(Math.random() * 260 - 130).toFixed(0)}deg;`;
+      frag.appendChild(p);
+    }
+    wrap.appendChild(frag);
+    env.appendChild(wrap);
+    setTimeout(() => { if (wrap.parentNode) wrap.remove(); }, 2600);
+  } catch (e) {}
 }
 function playEnvelopeOpen() {
   if (playEnvelopeOpen._busy) return;
@@ -1984,6 +2151,11 @@ function playEnvelopeOpen() {
   if (hint) hint.style.opacity = '.35';
   const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   env.classList.add('opening');
+  if (!reduced) {
+    spawnEnvelopeParticles(env);
+    if (navigator.vibrate) { try { navigator.vibrate([18, 40, 28]); } catch (e) {} }
+  }
+  playEnvSound(reduced ? 0.12 : 1.25);
   const stage = env.closest('.env-stage');
   if (stage) stage.classList.add('opening');
   const l = envLetter, m = envMode;
@@ -2181,7 +2353,7 @@ function renderSharedArrived() {
   const sr = document.getElementById('shared-root');
   sr.innerHTML = `<div class="env-overlay" style="position:absolute;inset:0" id="env-overlay" role="dialog" aria-modal="true" aria-label="편지 봉투 열기">
     <div class="env-overlay-inner">
-      <div class="env-top"><span class="env-top-stamp">${icon('stamp')} 소통 · ${TAGLINE}</span></div>
+      <div class="env-top"><span class="env-top-stamp">${icon('stamp')} 소통 · ${TAGLINE}</span>${envSoundToggleHTML()}</div>
       <div class="env-stage">
         <p class="env-caption">${esc(l.fromName)}님이 보낸 미래의 편지가 도착했어요</p>
         <p class="env-caption-sub">${fmtDateTime(l.arriveAt)} · To. ${esc(l.toName)}</p>
@@ -2806,6 +2978,7 @@ function onClickDelegated(e) {
     case 'kakao-share': sendKakaoShare(); break;
     case 'open-just-sealed': openJustSealed(); break;
     case 'env-open': playEnvelopeOpen(); break;
+    case 'toggle-env-sound': toggleEnvSound(); break;
     case 'letter-close': handleLetterClose(); break;
     case 'ask-delete-current': if (currentLetter && !currentLetter.shared) askDeleteLetter(currentLetter.id); break;
     case 'reply': if (currentLetter) startReply(currentLetter, el.dataset.span); break;
