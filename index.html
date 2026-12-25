@@ -1544,11 +1544,15 @@ function doneSelfHTML(letter) {
   </div>`;
 }
 
+function kakaoDescText(letter) {
+  return isArrived(letter)
+    ? `${letter.recipient}님에게 · 지금 바로 개봉 · ${TAGLINE}`
+    : `${letter.recipient}님에게 · ${fmtMDTime(letter.arriveAt)} 개봉! · ${TAGLINE}`;
+}
 function doneShareHTML(res) {
   const letter = res.letter;
   const arrivedNow = isArrived(letter);
-  const dd = ddayInfo(letter.arriveAt);
-  const subLine = arrivedNow ? `지금 바로 개봉할 수 있어요 · ${fmtDateTime(letter.arriveAt)}` : `${dd.label} 개봉 · ${fmtDateTime(letter.arriveAt)}`;
+  const subLine = kakaoDescText(letter);
   return `<div class="done-wrap" id="write-done">
     <div class="done-badge">${icon('check')}</div>
     <h2 class="done-title">편지가 봉인되었어요</h2>
@@ -2023,89 +2027,90 @@ function toggleEnvSound() {
   if (next) playEnvSoundTick();
   toast(next ? '봉투 여는 소리를 켰어요.' : '봉투 여는 소리를 껐어요.', 1700);
 }
-function playEnvSoundTick() {
-  if (!envSoundOn()) return;
-  try {
-    const ctx = getEnvAudioCtx();
-    if (!ctx) return;
-    const t0 = ctx.currentTime + 0.01;
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.type = 'triangle';
-    o.frequency.setValueAtTime(659.25, t0);
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(0.045, t0 + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.36);
-    o.connect(g); g.connect(ctx.destination);
-    o.start(t0); o.stop(t0 + 0.4);
-  } catch (e) {}
+/* tactile paper noise: bright white layer + warm pink layer, soft-limited */
+function envPaperNoise(ctx, dur) {
+  const len = Math.max(1, Math.ceil(ctx.sampleRate * dur));
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  let b0 = 0, b1 = 0, b2 = 0;
+  for (let i = 0; i < len; i++) {
+    const w = Math.random() * 2 - 1;
+    b0 = 0.99765 * b0 + w * 0.0990460;
+    b1 = 0.96300 * b1 + w * 0.2965164;
+    b2 = 0.57000 * b2 + w * 1.0526913;
+    const pink = (b0 + b1 + b2 + w * 0.1848) * 0.2;
+    d[i] = Math.tanh(w * 0.50 + pink * 0.20);
+  }
+  return buf;
 }
-function playEnvSound(chimeAt = 1.25) {
+/* one filtered noise layer: bandpass sweep + breakpoint amplitude envelope (pts: [offsetSec, gain]) */
+function envNoiseLayer(ctx, out, start, dur, fFrom, fTo, q, pts) {
+  const src = ctx.createBufferSource();
+  src.buffer = envPaperNoise(ctx, dur + 0.02);
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.Q.value = q;
+  bp.frequency.setValueAtTime(fFrom, start);
+  bp.frequency.exponentialRampToValueAtTime(fTo, start + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, start);
+  pts.forEach(p => g.gain.exponentialRampToValueAtTime(p[1], start + p[0]));
+  src.connect(bp); bp.connect(g); g.connect(out);
+  src.start(start); src.stop(start + dur + 0.02);
+}
+function playEnvSoundTick() {
+  /* speaker-on confirmation: tiny soft paper rustle */
   if (!envSoundOn()) return;
   try {
     const ctx = getEnvAudioCtx();
     if (!ctx) return;
     const t0 = ctx.currentTime + 0.01;
     const master = ctx.createGain();
-    master.gain.value = 0.55;
+    master.gain.value = 0.9;
     master.connect(ctx.destination);
+    envNoiseLayer(ctx, master, t0, 0.13, 1500, 2400, 1.0, [[0.03, 0.28], [0.06, 0.14], [0.13, 0.0001]]);
+  } catch (e) {}
+}
+function playEnvSound() {
+  /* pure paper & wax-seal ASMR — no musical notes */
+  if (!envSoundOn()) return;
+  try {
+    const ctx = getEnvAudioCtx();
+    if (!ctx) return;
+    const t0 = ctx.currentTime + 0.005;
+    const master = ctx.createGain();
+    master.gain.value = 0.96;
+    master.connect(ctx.destination);
+    const jit = 0.94 + Math.random() * 0.12;
 
-    /* 1) soft wax-seal pop (~80ms) */
-    const pop = ctx.createOscillator();
-    const popG = ctx.createGain();
-    pop.type = 'triangle';
-    pop.frequency.setValueAtTime(235, t0);
-    pop.frequency.exponentialRampToValueAtTime(118, t0 + 0.07);
-    popG.gain.setValueAtTime(0.0001, t0);
-    popG.gain.exponentialRampToValueAtTime(0.16, t0 + 0.008);
-    popG.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.085);
-    pop.connect(popG); popG.connect(master);
-    pop.start(t0); pop.stop(t0 + 0.1);
+    /* 1) ~0ms — wax-seal break (톡!): crisp 18ms snap ~1800Hz + subtle muted thump 220→110Hz ~60ms */
+    envNoiseLayer(ctx, master, t0, 0.022, 1900, 1550, 1.4, [[0.0025, 0.86 * jit], [0.020, 0.0001]]);
+    const thump = ctx.createOscillator();
+    const thumpLp = ctx.createBiquadFilter();
+    const thumpG = ctx.createGain();
+    thump.type = 'triangle';
+    thumpLp.type = 'lowpass';
+    thumpLp.frequency.setValueAtTime(650, t0);
+    thumpLp.Q.value = 0.7;
+    thump.frequency.setValueAtTime(220, t0);
+    thump.frequency.exponentialRampToValueAtTime(110, t0 + 0.06);
+    thumpG.gain.setValueAtTime(0.0001, t0);
+    thumpG.gain.exponentialRampToValueAtTime(0.36, t0 + 0.006);
+    thumpG.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.065);
+    thump.connect(thumpLp); thumpLp.connect(thumpG); thumpG.connect(master);
+    thump.start(t0); thump.stop(t0 + 0.075);
 
-    /* 2) warm paper rustle — bandpass-filtered pink-ish noise, sweeping gently upward */
-    const dur = 0.48;
-    const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    let b0 = 0, b1 = 0, b2 = 0;
-    for (let i = 0; i < len; i++) {
-      const w = Math.random() * 2 - 1;
-      b0 = 0.99765 * b0 + w * 0.0990460;
-      b1 = 0.96300 * b1 + w * 0.2965164;
-      b2 = 0.57000 * b2 + w * 1.0526913;
-      data[i] = (b0 + b1 + b2 + w * 0.1848) * 0.2;
-    }
-    const rustle = ctx.createBufferSource();
-    rustle.buffer = buf;
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.Q.value = 0.9;
-    bp.frequency.setValueAtTime(780, t0 + 0.05);
-    bp.frequency.linearRampToValueAtTime(1850, t0 + 0.05 + dur);
-    const rg = ctx.createGain();
-    rg.gain.setValueAtTime(0.0001, t0 + 0.05);
-    rg.gain.exponentialRampToValueAtTime(0.11, t0 + 0.14);
-    rg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.05 + dur);
-    rustle.connect(bp); bp.connect(rg); rg.connect(master);
-    rustle.start(t0 + 0.05); rustle.stop(t0 + 0.05 + dur + 0.05);
+    /* 2) 40–420ms — envelope flap opening (사각—): layered crisp paper rustle, 1400→2900Hz */
+    envNoiseLayer(ctx, master, t0 + 0.04, 0.38, 1400, 2900, 1.1, [
+      [0.045, 0.95 * jit], [0.10, 0.64 * jit], [0.17, 1.00 * jit],
+      [0.24, 0.47 * jit], [0.30, 0.92 * jit], [0.345, 0.60 * jit], [0.38, 0.0001]
+    ]);
 
-    /* 3) tiny warm chime chord when the letter fully unfolds */
-    const chimeG = ctx.createGain();
-    chimeG.gain.value = 0.05;
-    chimeG.connect(master);
-    const ct = t0 + chimeAt;
-    [523.25, 659.25, 783.99].forEach((f, i) => {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      const st = ct + i * 0.06;
-      o.type = 'triangle';
-      o.frequency.setValueAtTime(f, st);
-      g.gain.setValueAtTime(0.0001, st);
-      g.gain.exponentialRampToValueAtTime(1, st + 0.07);
-      g.gain.exponentialRampToValueAtTime(0.0001, st + 1.15);
-      o.connect(g); g.connect(chimeG);
-      o.start(st); o.stop(st + 1.25);
-    });
+    /* 3) 480–980ms — letter card sliding out (스르륵—): softer, warmer, slower glide, 1000→2100Hz */
+    envNoiseLayer(ctx, master, t0 + 0.48, 0.50, 1000, 2100, 0.9, [
+      [0.085, 0.71 * jit], [0.18, 0.79 * jit], [0.30, 0.60 * jit],
+      [0.38, 0.69 * jit], [0.44, 0.34 * jit], [0.50, 0.0001]
+    ]);
   } catch (e) {}
 }
 function spawnEnvelopeParticles(env) {
@@ -2155,7 +2160,7 @@ function playEnvelopeOpen() {
     spawnEnvelopeParticles(env);
     if (navigator.vibrate) { try { navigator.vibrate([18, 40, 28]); } catch (e) {} }
   }
-  playEnvSound(reduced ? 0.12 : 1.25);
+  playEnvSound();
   const stage = env.closest('.env-stage');
   if (stage) stage.classList.add('opening');
   const l = envLetter, m = envMode;
@@ -2465,7 +2470,6 @@ async function sendKakaoShare() {
   const letter = writeResult.letter;
   const shareUrl = writeResult.link;
   const arrived = isArrived(letter);
-  const dd = ddayInfo(letter.arriveAt);
   try {
     const Kakao = await loadKakaoSdk();
     if (!Kakao.isInitialized()) Kakao.init(KAKAO_JS_KEY);
@@ -2474,7 +2478,7 @@ async function sendKakaoShare() {
       objectType: 'feed',
       content: {
         title: arrived ? '안나님이 보낸 미래의 편지가 도착했어요' : '안나님이 보낸 미래의 편지가 도착 예정이에요',
-        description: `${letter.recipient}님에게 · ${arrived ? '지금 바로 개봉' : dd.label + ' 개봉'} · ${TAGLINE}`,
+        description: kakaoDescText(letter),
         imageUrl: SOTONG_ICON_URL,
         link: { mobileWebUrl: shareUrl, webUrl: shareUrl },
       },
