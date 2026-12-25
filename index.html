@@ -1552,7 +1552,9 @@ function kakaoDescText(letter) {
 function doneShareHTML(res) {
   const letter = res.letter;
   const arrivedNow = isArrived(letter);
-  const subLine = kakaoDescText(letter);
+  const subLine = arrivedNow
+    ? `${letter.recipient}님에게 · 지금 바로 개봉`
+    : `${letter.recipient}님에게 · ${fmtMDTime(letter.arriveAt)} 개봉!`;
   return `<div class="done-wrap" id="write-done">
     <div class="done-badge">${icon('check')}</div>
     <h2 class="done-title">편지가 봉인되었어요</h2>
@@ -2083,25 +2085,27 @@ function playEnvSound() {
     master.connect(ctx.destination);
     const jit = 0.94 + Math.random() * 0.12;
 
-    /* 1) ~0ms — wax-seal break (톡!): crisp 18ms snap ~1800Hz + subtle muted thump 220→110Hz ~60ms */
-    envNoiseLayer(ctx, master, t0, 0.022, 1900, 1550, 1.4, [[0.0025, 0.86 * jit], [0.020, 0.0001]]);
+    /* 1) ~0ms — wax-seal break (톡!): crisp 40ms snap sweep 2800→1400Hz + punchy wax pop 420→115Hz ~70ms */
+    envNoiseLayer(ctx, master, t0, 0.040, 2800, 1400, 1.8, [
+      [0.004, 1.00 * jit], [0.014, 0.45 * jit], [0.040, 0.0001]
+    ]);
     const thump = ctx.createOscillator();
     const thumpLp = ctx.createBiquadFilter();
     const thumpG = ctx.createGain();
     thump.type = 'triangle';
     thumpLp.type = 'lowpass';
-    thumpLp.frequency.setValueAtTime(650, t0);
+    thumpLp.frequency.setValueAtTime(1100, t0);
     thumpLp.Q.value = 0.7;
-    thump.frequency.setValueAtTime(220, t0);
-    thump.frequency.exponentialRampToValueAtTime(110, t0 + 0.06);
+    thump.frequency.setValueAtTime(420, t0);
+    thump.frequency.exponentialRampToValueAtTime(115, t0 + 0.07);
     thumpG.gain.setValueAtTime(0.0001, t0);
-    thumpG.gain.exponentialRampToValueAtTime(0.36, t0 + 0.006);
-    thumpG.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.065);
+    thumpG.gain.exponentialRampToValueAtTime(0.62, t0 + 0.006);
+    thumpG.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.07);
     thump.connect(thumpLp); thumpLp.connect(thumpG); thumpG.connect(master);
-    thump.start(t0); thump.stop(t0 + 0.075);
+    thump.start(t0); thump.stop(t0 + 0.08);
 
-    /* 2) 40–420ms — envelope flap opening (사각—): layered crisp paper rustle, 1400→2900Hz */
-    envNoiseLayer(ctx, master, t0 + 0.04, 0.38, 1400, 2900, 1.1, [
+    /* 2) 70–450ms — envelope flap opening (사각—): layered crisp paper rustle, 1400→2900Hz */
+    envNoiseLayer(ctx, master, t0 + 0.07, 0.38, 1400, 2900, 1.1, [
       [0.045, 0.95 * jit], [0.10, 0.64 * jit], [0.17, 1.00 * jit],
       [0.24, 0.47 * jit], [0.30, 0.92 * jit], [0.345, 0.60 * jit], [0.38, 0.0001]
     ]);
