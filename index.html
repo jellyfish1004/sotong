@@ -700,10 +700,19 @@ function fmtMD(iso) { const d = new Date(iso); return `${d.getMonth() + 1}. ${d.
 function fmtMDTime(iso) { const d = new Date(iso); return `${d.getMonth() + 1}. ${d.getDate()}. (${DAY_KO[d.getDay()]}) ${fmtTime12(d)}`; }
 
 function ddayInfo(arriveAt) {
-  const diff = new Date(arriveAt).getTime() - Date.now();
+  const now = new Date();
+  const target = new Date(arriveAt);
+  const diff = target.getTime() - now.getTime();
   if (diff <= 0) return { arrived: true, days: 0, label: '도착' };
-  const days = Math.ceil(diff / 86400000);
-  return { arrived: false, days, label: `D-${days}` };
+  const startNow = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startTarget = new Date(target.getFullYear(), target.getMonth(), target.getDate()).getTime();
+  const calDays = Math.round((startTarget - startNow) / 86400000);
+  if (calDays <= 0) {
+    if (diff < 60000) return { arrived: false, days: 0, label: '잠시 후' };
+    if (diff < 3600000) return { arrived: false, days: 0, label: `${Math.ceil(diff / 60000)}분 뒤` };
+    return { arrived: false, days: 0, label: `${Math.ceil(diff / 3600000)}시간 뒤` };
+  }
+  return { arrived: false, days: calDays, label: `D-${calDays}` };
 }
 function isArrived(l) { return new Date(l.arriveAt).getTime() <= Date.now(); }
 function isLockedNow(l) { return !!l.lock && !isArrived(l); }
@@ -1416,6 +1425,7 @@ function arriveSummaryText(iso) {
   const diff = new Date(iso).getTime() - Date.now();
   if (diff <= 0) return `<b>${fmtDateTimeLong(iso)}</b><small>지금 바로 도착해요 · 봉인하면 바로 열어 볼 수 있어요</small>`;
   const dd = ddayInfo(iso);
+  if (dd.days === 0) return `<b>${fmtDateTimeLong(iso)}</b><small>${dd.label} 도착해요</small>`;
   const days = Math.floor(diff / 86400000);
   return `<b>${fmtDateTimeLong(iso)}</b><small>${dd.label} · 약 ${days >= 1 ? days + '일' : '하루 안'} 뒤에 도착해요</small>`;
 }
