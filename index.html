@@ -1571,7 +1571,7 @@ function doneShareHTML(res) {
         </div>
       </div>
       <p class="hint">카카오톡 버튼을 누르면 카카오톡 공유 카드가 열려요. 오프라인 등 공유를 열 수 없는 환경에서는 공유 링크를 대신 복사해 드려요.</p>
-      ${res.photoOmitted ? `<p class="hint" style="color:#93493D">사진은 링크 길이 제한 때문에 공유 링크에 담지 않았어요. 미리보기에는 글로만 보여요.</p>` : ''}
+      ${res.photoOmitted ? `<p class="hint" style="color:#93493D">카카오톡 공유 링크 용량 제한(10KB) 때문에 텍스트만 먼저 담았어요. 사진은 편지에 그대로 보관돼 있어요.</p>` : ''}
       <div class="link-box" id="share-link-text">${esc(res.link)}</div>
       <div class="share-stack">
         <button type="button" class="btn btn-kakao btn-block" data-act="kakao-share" id="kakao-share-btn">${icon('chat')} 카카오톡으로 보내기</button>
@@ -1714,7 +1714,11 @@ function sealLetter() {
   ui.writePhase = 'done';
   renderView();
   try { window.scrollTo(0, 0); } catch (e) {}
-  toast(letter.direction === 'to_other' ? '편지가 봉인되었어요. 공유 링크가 만들어졌어요.' : '편지가 봉인되었어요.');
+  if (letter.direction === 'to_other' && writeResult && writeResult.photoOmitted) {
+    toast('편지가 봉인되었어요. 카카오톡 공유 링크 용량 제한(10KB) 때문에 사진은 빼고 텍스트만 담았어요.', 3600);
+  } else {
+    toast(letter.direction === 'to_other' ? '편지가 봉인되었어요. 공유 링크가 만들어졌어요.' : '편지가 봉인되었어요.');
+  }
 }
 function safeSaveWithRollback(prev) {
   if (saveState()) return true;
@@ -1733,7 +1737,8 @@ function buildShareLink(letter) {
   };
   let encoded = b64urlEncode(JSON.stringify(payload));
   let photoOmitted = false;
-  if (encoded.length > 9000 && payload.p) {
+  // 카카오톡 모바일 공유 패킷 제한(10KB): shareUrl이 카드 안에 4번 반복되므로 링크 길이를 1500자 이하로 유지
+  if (encoded.length > 1500 && payload.p) {
     payload.p = null; payload.pw = 1;
     encoded = b64urlEncode(JSON.stringify(payload));
     photoOmitted = true;
@@ -2474,6 +2479,12 @@ async function sendKakaoShare() {
   const letter = writeResult.letter;
   const shareUrl = writeResult.link;
   const arrived = isArrived(letter);
+  // 모바일 카카오톡 패킷 제한(10KB): shareUrl이 카드 안에 4번 반복되므로 2000자를 넘으면 전송하지 않고 링크 복사로 대체
+  if (shareUrl.length > 2000) {
+    const copied = await copyText(shareUrl);
+    toast(copied ? '링크 용량이 커서 링크를 복사했어요.' : '링크 용량이 커서 카카오톡 공유를 열 수 없어요. 아래 공유 링크를 길게 눌러 복사해 주세요.', 3800);
+    return;
+  }
   try {
     const Kakao = await loadKakaoSdk();
     if (!Kakao.isInitialized()) Kakao.init(KAKAO_JS_KEY);
