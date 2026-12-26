@@ -1,0 +1,28 @@
+{
+  "name": "sotong-ios",
+  "version": "1.0.0",
+  "private": true,
+  "description": "소통(SOTONG) - 시간을 뛰어넘는 메시지 (Capacitor iOS 포장 · 로컬 번들 + 네이티브 다듬기)",
+  "author": "안나",
+  "license": "UNLICENSED",
+  "scripts": {
+    "sync:www": "node scripts/sync-www.mjs",
+    "patch:ios": "node scripts/patch-ios.mjs",
+    "ios:add": "cap add ios",
+    "ios:sync": "cap sync ios",
+    "prepare:ios": "npm run sync:www && npm run patch:ios && npm run ios:sync"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/share": "^9.0.3",
+    "@capacitor/status-bar": "^9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}
