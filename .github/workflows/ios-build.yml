@@ -157,7 +157,6 @@ jobs:
           set -euo pipefail
           BUILD_NUMBER="${BUILD_NUMBER_INPUT:-$GITHUB_RUN_NUMBER}"
           echo "빌드 번호: $BUILD_NUMBER · 버전: $MARKETING_VERSION"
-          AUTH=(-authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
           COMMON=(
             -project "$XCODE_PROJECT"
             -scheme "$XCODE_SCHEME"
@@ -166,6 +165,7 @@ jobs:
             -archivePath "$ARCHIVE_PATH"
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
             MARKETING_VERSION="$MARKETING_VERSION"
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID"
             TARGETED_DEVICE_FAMILY=1
           )
           if [ "$SIGN_MODE" = "manual" ]; then
@@ -173,17 +173,19 @@ jobs:
               CODE_SIGN_STYLE=Manual \
               CODE_SIGN_IDENTITY="Apple Distribution" \
               PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID" \
-              DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
               OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN_PATH" \
               archive
           else
-            # 클라우드 서명: CODE_SIGN_IDENTITY=Apple Distribution 을 명시해야 배포용 프로파일로 아카이브한다
-            # (생략하면 개발용 프로파일을 찾다가 "No profiles for ... were found" 로 실패)
+            # 클라우드 서명: 아카이브는 '서명 없이' Release .xcarchive 만 만든다.
+            # (Xcode 자동 서명은 archive 단계에서 '개발용' 프로파일을 요구해서,
+            #  등록된 기기가 0대인 새 Apple Developer 계정에서는
+            #  "No profiles for ... were found" / "Your team has no devices" 로 실패한다.
+            #  CODE_SIGN_IDENTITY=Apple Distribution 을 직접 넘기면 자동 서명과 충돌한다.)
+            # 실제 App Store 배포 서명(Apple Distribution)은 아래 Export & upload 단계가
+            # -exportArchive + App Store Connect API 키(-allowProvisioningUpdates)로 처리한다.
             xcodebuild "${COMMON[@]}" \
-              CODE_SIGN_STYLE=Automatic \
-              CODE_SIGN_IDENTITY="Apple Distribution" \
-              DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-              -allowProvisioningUpdates "${AUTH[@]}" \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
               archive
           fi
 
