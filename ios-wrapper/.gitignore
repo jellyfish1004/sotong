@@ -16,3 +16,6 @@ ios/App/CapApp-SPM/Packages
 ios/App/CapApp-SPM/Package.resolved
 DerivedData
 xcuserdata
+
+# cap sync 가 node_modules 를 가리켜 다시 만드는 심볼릭 링크 (저장소엔 넣지 않음 · 없으면 Pages Jekyll 빌드가 깨짐)
+ios/App/CapApp-SPM/symlinks/
