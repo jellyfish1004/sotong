@@ -41,7 +41,7 @@ permissions:
 jobs:
   build-ios:
     name: Archive & Upload (macos-latest)
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     timeout-minutes: 75
     defaults:
       run:
