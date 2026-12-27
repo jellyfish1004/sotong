@@ -163,6 +163,7 @@ h1, h2, h3, p { margin-top: 0; }
 .badge-muted{ background: var(--beige-2); color: var(--muted); font-weight: 600; }
 .badge-soon{ background: #EFE4D3; color: var(--brown-lt); font-size: 10px; height: 20px; padding: 0 7px; }
 .badge-re{ background: #F4E8D7; color: var(--brown); border: 1px dashed #CDB99F; }
+.badge-in{ background: #E8EEE3; color: #44553C; border: 1px solid #CBD8C3; font-weight: 700; }
 .dot{ width: 8px; height: 8px; border-radius: 50%; background: var(--brown); display:inline-block; flex:none; }
 
 .switch{ position: relative; width: 46px; height: 28px; flex: none; display:inline-block; }
@@ -546,6 +547,12 @@ h1, h2, h3, p { margin-top: 0; }
 .shared-main .cd-cell b{ font-size: 24px; }
 .shared-date{ font-size: 12.5px; color: var(--brown); font-weight: 700; margin: 2px 0 8px; }
 .shared-note{ font-size: 11.5px; color: var(--muted); line-height: 1.6; margin: 0; max-width: 280px; }
+.shared-save-slot{ width: 100%; max-width: 290px; margin: 16px auto 0; display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.env-stage .shared-save-slot{ max-width: 250px; margin-top: 18px; }
+.reply-box .shared-save-slot{ max-width: none; margin: 0 0 16px; }
+.shared-save-slot .btn{ width: 100%; }
+.shared-save-slot .btn.is-saved{ background: #E8EEE3; border: 1px solid #CBD8C3; color: #44553C; box-shadow: none; }
+.shared-save-note{ font-size: 11px; color: var(--muted); margin: 0; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
 .shared-open-btn{ margin-top: 26px; width: 100%; max-width: 250px; }
 .shared-foot{ text-align: center; padding-top: 16px; font-size: 11px; color: var(--brown-lt); line-height: 1.7; }
 .shared-foot b{ font-family: var(--font-serif); font-weight: 700; color: var(--brown); letter-spacing: .02em; }
@@ -712,6 +719,7 @@ const DIRECTIONS = {
   to_future: { label: '미래의 나에게', home: '미래의 나에게 보내기', desc: '지금의 마음을 미래의 나에게', icon: 'send', toName: '미래의 나', fromName: '지금의 나' },
   from_future: { label: '미래의 내가 현재의 나에게', home: '미래의 내가 지금의 나에게', desc: '미래에서 온 편지를 미리 써 두기', icon: 'feather', toName: '지금의 나', fromName: '미래의 나' },
   to_other: { label: '다른 사람에게 예약 편지', home: '소중한 사람에게 예약 편지', desc: '링크 한 줄로 마음을 전해요', icon: 'share', toName: '', fromName: '안나' },
+  from_other: { label: '받은 편지', home: '받은 편지', desc: '링크로 받은 편지를 내 보관함에', icon: 'envelope-open', toName: '나', fromName: '보낸 분' },
 };
 const TAGLINE = '시간을 뛰어넘는 메시지 - 소통';
 const SLOGAN = '시간이 지나도, 나에게 닿는 편지.';
@@ -770,18 +778,30 @@ function uid(prefix = 'ltr') {
 }
 
 /* ---------- names ---------- */
-function toNameOf(l) { return l.direction === 'to_other' ? (l.recipient || '소중한 사람') : DIRECTIONS[l.direction].toName; }
-function fromNameOf(l) { return l.direction === 'to_other' ? '안나' : DIRECTIONS[l.direction].fromName; }
+function isReceived(l) { return !!l && l.direction === 'from_other'; }
+function toNameOf(l) {
+  if (l.direction === 'to_other') return l.recipient || '소중한 사람';
+  if (l.direction === 'from_other') return l.recipient || '나';
+  return DIRECTIONS[l.direction].toName;
+}
+function fromNameOf(l) {
+  if (l.direction === 'to_other') return '안나';
+  if (l.direction === 'from_other') return l.sender || '보낸 분';
+  return DIRECTIONS[l.direction].fromName;
+}
 function dirLabel(l) { return DIRECTIONS[l.direction] ? DIRECTIONS[l.direction].label : '편지'; }
 function dirShort(l) {
   if (l.direction === 'to_other') return `${l.recipient || '소중한 사람'}에게`;
+  if (l.direction === 'from_other') return '받은 편지';
   return DIRECTIONS[l.direction].label;
 }
 function visibleTitle(l) {
+  if (l.cancelled) return '취소된 편지';
   if (isLockedNow(l) && l.lock) return '봉인된 편지';
   return l.title || '(제목 없음)';
 }
 function visibleSnippet(l) {
+  if (l.cancelled) return '보내신 분이 예약을 취소했어요';
   if (isLockedNow(l) && l.lock) return '도착 전까지 내용이 잠겨 있어요';
   const b = (l.body || '').replace(/\s+/g, ' ').trim();
   return b.length > 42 ? b.slice(0, 42) + '…' : b;
@@ -958,9 +978,9 @@ async function firestoreCreateLetter(docId, fields) {
   if (!res.ok) throw new Error(`firestore-${res.status}`);
   return res.json();
 }
-async function firestoreGetLetter(docId) {
+async function firestoreGetLetter(docId, ms = 12000) {
   if (navigator.onLine === false) throw new Error('offline');
-  const res = await fetchWithTimeout(firestoreUrl(`/${encodeURIComponent(docId)}`), { method: 'GET', cache: 'no-store' });
+  const res = await fetchWithTimeout(firestoreUrl(`/${encodeURIComponent(docId)}`), { method: 'GET', cache: 'no-store' }, ms);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`firestore-${res.status}`);
   return res.json();
@@ -1065,6 +1085,10 @@ function normalizeLetter(l) {
   l.createdAt = l.createdAt || new Date().toISOString();
   l.arriveAt = l.arriveAt || new Date().toISOString();
   l.recipient = l.recipient || '';
+  l.sender = l.sender || '';
+  l.remoteId = l.remoteId || '';
+  l.dedupKey = l.dedupKey || '';
+  l.cancelled = !!l.cancelled;
   l.replyTo = l.replyTo || null;
   return l;
 }
@@ -1084,9 +1108,9 @@ function loadState() {
     return normalizeState(JSON.parse(raw));
   } catch (e) { return null; }
 }
-function saveState() {
+function saveState(silent) {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); return true; }
-  catch (e) { toast('저장 공간이 부족해요. 사진 수를 줄이거나 백업 후 정리해 주세요.'); return false; }
+  catch (e) { if (!silent) toast('저장 공간이 부족해요. 사진 수를 줄이거나 백업 후 정리해 주세요.'); return false; }
 }
 
 /* ---------- sample letters ---------- */
@@ -1209,20 +1233,29 @@ function sortLettersForList(list) {
   });
 }
 
+function letterMetaHTML(l, extra = '') {
+  const arrived = isArrived(l);
+  const when = `<span>${arrived ? fmtMD(l.arriveAt) + ' 도착' : fmtMDTime(l.arriveAt) + ' 예정'}${l.sample ? ' · 샘플' : ''}${extra}</span>`;
+  if (isReceived(l)) {
+    const from = l.sender || '보낸 분';
+    return [`<span class="badge badge-in">${icon('envelope-open', 'xs')} 받은 편지</span>`, `<span>${esc(from)}님이 보냄</span>`, '<span>·</span>', when].join(' ');
+  }
+  return [`<span>${esc(dirShort(l))}</span>`, '<span>·</span>', when].join(' ');
+}
 function letterRowHTML(l) {
   const arrived = isArrived(l);
   const locked = isLockedNow(l);
   const dd = ddayInfo(l.arriveAt);
   const unreadArrived = arrived && !l.read;
   let right = '';
-  if (locked) right = `<span class="badge badge-dday">${dd.label}</span><span class="badge badge-muted">${icon('lock', 'xs')} 잠김</span>`;
+  if (l.cancelled) right = `<span class="badge badge-muted">취소됨</span>`;
+  else if (locked) right = `<span class="badge badge-dday">${dd.label}</span><span class="badge badge-muted">${icon('lock', 'xs')} 잠김</span>`;
   else if (arrived) right = unreadArrived ? `<span class="badge badge-new">새 편지</span>` : `<span class="badge badge-muted">읽음</span>`;
   else right = `<span class="badge badge-dday">${dd.label}</span>${l.lock ? '' : '<span class="badge badge-muted">미리보기</span>'}`;
-  const meta = [`<span>${esc(dirShort(l))}</span>`, '<span>·</span>', `<span>${arrived ? fmtMD(l.arriveAt) + ' 도착' : fmtMDTime(l.arriveAt) + ' 예정'}${l.sample ? ' · 샘플' : ''}</span>`];
   return `<button class="letter-row" data-act="open-card" data-id="${esc(l.id)}" aria-label="${esc(visibleTitle(l))}">
     ${envMiniHTML(l)}
     <span class="lr-main">
-      <span class="lr-meta">${meta.join(' ')}</span>
+      <span class="lr-meta">${letterMetaHTML(l)}</span>
       <span class="lr-title ${locked ? 'locked' : ''}" style="display:block">${esc(visibleTitle(l))}</span>
       <span class="lr-sub" style="display:block">${esc(visibleSnippet(l))}</span>
     </span>
@@ -1340,18 +1373,21 @@ function postboxHTML() {
     if (f === 'arrived') return isArrived(l);
     if (f === 'upcoming') return !isArrived(l);
     if (f === 'sent') return l.direction === 'to_other';
+    if (f === 'received') return l.direction === 'from_other';
     return true;
   });
   let list = sortLettersForList(filtered);
   if (f === 'arrived') list = list.sort((a, b) => new Date(b.arriveAt) - new Date(a.arriveAt));
   if (f === 'sent') list = list.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  if (f === 'received') list = list.sort((a, b) => new Date(b.arriveAt) - new Date(a.arriveAt));
   const emptyMsg = f === 'arrived' ? '아직 도착한 편지가 없어요.<br>봉인이 풀리는 날을 기다려 보세요.'
     : f === 'upcoming' ? '도착을 기다리는 편지가 없어요.<br>미래의 나에게 편지를 남겨 보세요.'
     : f === 'sent' ? '소중한 사람에게 보낸 예약 편지가 없어요.'
+    : f === 'received' ? '아직 받은 편지가 없어요.<br>링크로 받은 편지를 보관함에 저장해 보세요.'
     : '아직 편지가 없어요.<br>첫 편지를 써 볼까요?';
   const listHTML = list.length ? `<div class="list-stack" id="postbox-list">${list.map(letterRowHTML).join('')}</div>` : `<div class="empty" id="postbox-list">${icon('mailbox')}${emptyMsg}</div>`;
   const sem = [
-    ['all', '전체'], ['arrived', '도착한 편지'], ['upcoming', '도착 예정'], ['sent', '보낸 편지'],
+    ['all', '전체'], ['arrived', '도착한 편지'], ['upcoming', '도착 예정'], ['sent', '보낸 편지'], ['received', '받은 편지'],
   ];
   return `
     <div class="page-head">
@@ -1367,14 +1403,16 @@ function postboxHTML() {
 /* ---------- ARCHIVE ---------- */
 function archiveMatches(l, q) {
   if (!q) return true;
-  const locked = isLockedNow(l);
-  const hay = [visibleTitle(l), locked ? '' : (l.body || ''), l.recipient || '', dirLabel(l)].join(' ').toLowerCase();
+  const locked = isLockedNow(l) || l.cancelled;
+  const sender = isReceived(l) ? (l.sender || '') : '';
+  const hay = [visibleTitle(l), locked ? '' : (l.body || ''), l.recipient || '', sender, dirLabel(l)].join(' ').toLowerCase();
   return q.toLowerCase().split(/\s+/).filter(Boolean).every(tok => hay.includes(tok));
 }
 function archiveFiltered() {
   const f = ui.archiveFilter;
   const q = (ui.archiveQuery || '').trim();
   let list = state.letters.filter(l => {
+    if (f === 'received' && l.direction !== 'from_other') return false;
     if (f === 'read' && !(isArrived(l) && l.read)) return false;
     if (f === 'photo' && !(l.photos && l.photos.length)) return false;
     return archiveMatches(l, q);
@@ -1384,23 +1422,27 @@ function archiveFiltered() {
 function archiveCardHTML(l) {
   const arrived = isArrived(l);
   const locked = isLockedNow(l);
+  const received = isReceived(l);
   const dd = ddayInfo(l.arriveAt);
-  const meta = [`<span>${esc(dirShort(l))}</span>`, '<span>·</span>', `<span>${arrived ? fmtMD(l.arriveAt) + ' 도착' : fmtMDTime(l.arriveAt) + ' 예정'}${l.sample ? ' · 샘플' : ''}${l.photos && l.photos.length ? ' · 사진 ' + l.photos.length + '장' : ''}</span>`];
+  const meta = letterMetaHTML(l, l.photos && l.photos.length ? ` · 사진 ${l.photos.length}장` : '');
   const rightBadges = [];
-  if (locked) rightBadges.push(`<span class="badge badge-dday">${dd.label}</span>`, `<span class="badge badge-muted">${icon('lock', 'xs')} 잠김</span>`);
+  if (l.cancelled) rightBadges.push('<span class="badge badge-muted">취소됨</span>');
+  else if (locked) rightBadges.push(`<span class="badge badge-dday">${dd.label}</span>`, `<span class="badge badge-muted">${icon('lock', 'xs')} 잠김</span>`);
   else if (!arrived) rightBadges.push(`<span class="badge badge-dday">${dd.label}</span>`);
   else if (!l.read) rightBadges.push('<span class="badge badge-new">새 편지</span>');
   else rightBadges.push('<span class="badge badge-muted">읽음</span>');
   if (l.replyTo) rightBadges.push('<span class="badge badge-re">RE</span>');
+  const delBtn = `<button class="mini-btn danger" data-act="ask-delete" data-id="${esc(l.id)}">${icon('trash')} 삭제</button>`;
+  const cancelBtn = `<button class="mini-btn danger" data-act="ask-cancel" data-id="${esc(l.id)}">${icon('x')} 예약 취소</button>`;
   return `<div class="letter-row archive-card" data-act="open-card" data-id="${esc(l.id)}" role="button" tabindex="0" aria-label="${esc(visibleTitle(l))}">
     ${envMiniHTML(l)}
     <div class="lr-main">
-      <div class="lr-meta">${meta.join(' ')}</div>
+      <div class="lr-meta">${meta}</div>
       <div class="lr-title ${locked ? 'locked' : ''}">${esc(visibleTitle(l))}</div>
       <div class="lr-sub">${esc(visibleSnippet(l))}</div>
       <div class="lr-actions">
         <button class="mini-btn" data-act="open-card" data-id="${esc(l.id)}">${arrived ? '다시 읽기' : locked ? '봉인 보기' : '미리 보기'}</button>
-        ${!arrived ? `<button class="mini-btn danger" data-act="ask-cancel" data-id="${esc(l.id)}">${icon('x')} 예약 취소</button>` : `<button class="mini-btn danger" data-act="ask-delete" data-id="${esc(l.id)}">${icon('trash')} 삭제</button>`}
+        ${!arrived && !received ? cancelBtn : delBtn}
       </div>
     </div>
     <div class="lr-right">${rightBadges.join('')}${l.stamp ? stampBadgeHTML(l.stamp, 'sm') : ''}</div>
@@ -1417,15 +1459,15 @@ function archiveListHTML() {
 }
 function archiveHTML() {
   const f = ui.archiveFilter;
-  const sem = [['all', '전체'], ['read', '읽은 편지'], ['photo', '사진 있는 편지']];
+  const sem = [['all', '전체'], ['received', '받은 편지'], ['read', '읽은 편지'], ['photo', '사진 있는 편지']];
   return `
     <div class="page-head">
-      <div><p class="eyebrow">ARCHIVE</p><h1 class="page-title">보관함</h1><p class="page-sub">읽은 편지와 사진이 담긴 편지를 찾아볼 수 있어요.</p></div>
+      <div><p class="eyebrow">ARCHIVE</p><h1 class="page-title">보관함</h1><p class="page-sub">내가 쓴 편지와 링크로 받은 편지를 찾아볼 수 있어요.</p></div>
       <div class="head-chip">${state.letters.length}통</div>
     </div>
     <div class="search-wrap">
       ${icon('search')}
-      <input class="input" id="archive-search" type="search" placeholder="제목 · 본문 · 받는 사람 검색" autocomplete="off" value="${esc(ui.archiveQuery)}" aria-label="보관함 검색">
+      <input class="input" id="archive-search" type="search" placeholder="제목 · 본문 · 보낸 사람 · 받는 사람 검색" autocomplete="off" value="${esc(ui.archiveQuery)}" aria-label="보관함 검색">
     </div>
     <div class="filter-chips" role="tablist" aria-label="보관함 필터">
       ${sem.map(([k, label]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="archive-filter" data-filter="${k}" role="tab" aria-selected="${f === k}">${label}</button>`).join('')}
@@ -2060,6 +2102,8 @@ let envLetter = null;
 let envMode = 'mailbox';
 let sharedPayload = null;
 let sharedLetter = null;
+let sharedPayloadRaw = '';   // #open= 링크 원문 — 같은 링크인지 구분하는 중복 방지 키
+let sharedOpened = false;    // 이번 공유 화면에서 봉투를 열어 편지를 읽었는지
 
 function syncBodyLock() {
   const hasOverlay = document.getElementById('overlay-root').children.length > 0;
@@ -2181,8 +2225,8 @@ function sheetHTML(l, mode) {
   const toName = isShared ? (l.toName || l.recipient || '소중한 사람') : toNameOf(l);
   const fromName = isShared ? (l.fromName || '안나') : fromNameOf(l);
   const photos = l.photos || [];
-  const dirIcon = isShared ? 'envelope-open' : (l.direction === 'from_future' ? 'feather' : l.direction === 'to_other' ? 'share' : 'send');
-  const dirText = isShared ? '미래의 편지' : dirLabel(l);
+  const dirIcon = isShared ? 'envelope-open' : (l.direction === 'from_future' ? 'feather' : l.direction === 'to_other' ? 'share' : l.direction === 'from_other' ? 'envelope-open' : 'send');
+  const dirText = isShared ? '미래의 편지' : (isReceived(l) ? `${dirLabel(l)} · ${fromName}님이 보냄` : dirLabel(l));
   const tone = ['ivory', 'cream', 'kraft'].includes(l.paperTone) ? l.paperTone : 'ivory';
   return `<article class="sheet tone-${tone} letter-reveal" id="letter-sheet">
     <div class="sheet-head">
@@ -2214,8 +2258,9 @@ function mailboxFooterHTML(l) {
     </div>
   </section>`;
 }
-function sharedFooterHTML() {
+function sharedFooterHTML(l) {
   return `<section class="reply-box shared-cta rv" id="shared-cta" style="--rv-delay:680ms">
+    ${l ? `<div class="shared-save-slot" data-shared-save-slot>${sharedSaveSlotHTML(l)}</div>` : ''}
     <p class="reply-title">마음이 닿았다면, 당신도 한 통 보내 볼까요?</p>
     <button type="button" class="btn btn-primary btn-block" data-act="cta-home" id="cta-home-btn">${icon('pen')} 나도 소통으로 편지 보내기</button>
     <div class="reply-quick"><span>${TAGLINE}</span></div>
@@ -2230,19 +2275,24 @@ function letterOverlayHTML(letter, mode) {
     </div>
     <div class="letter-wrap letter-reveal" id="letter-wrap">
       ${sheetHTML(letter, mode)}
-      ${isShared ? sharedFooterHTML() : mailboxFooterHTML(letter)}
+      ${isShared ? sharedFooterHTML(letter) : mailboxFooterHTML(letter)}
     </div>
   </div>`;
 }
 function markRead(letter) {
-  if (!letter || letter.shared) return;
+  if (!letter || !state) return;
   const st = state.letters.find(x => x.id === letter.id);
-  if (st && !st.read) { st.read = true; st.openedAt = new Date().toISOString(); saveState(); }
-  if (st) { letter.read = true; letter.openedAt = st.openedAt; }
+  if (!st) return; // 공유 링크로 보는 중인 편지는 보관함에 저장된 사본이 있을 때만 읽음 처리
+  if (!st.read) { st.read = true; st.openedAt = new Date().toISOString(); saveState(); }
+  letter.read = true; letter.openedAt = st.openedAt;
 }
 function openLetterOverlay(letter, mode = 'mailbox') {
   clearTimers();
   currentLetter = letter; letterMode = mode;
+  if (mode === 'shared') {
+    sharedOpened = true;
+    markStoredSharedRead(letter);
+  }
   const host = (mode === 'shared') ? document.getElementById('shared-root') : document.getElementById('overlay-root');
   host.innerHTML = letterOverlayHTML(letter, mode);
   document.body.classList.add('no-scroll');
@@ -2485,9 +2535,22 @@ function openJustSealed() {
   renderTabbar(); renderView();
   openEnvelopeOverlay(l, { mode: 'mailbox' });
 }
-function openCard(id) {
+async function openCard(id) {
   const l = state.letters.find(x => x.id === id);
   if (!l) return;
+  if (l.cancelled) {
+    showAlert('취소된 편지예요', '보내신 분이 예약을 취소해서 더 이상 열 수 없어요.<br>보관함에서 ‘삭제’로 정리할 수 있어요.');
+    return;
+  }
+  if (isReceived(l) && l.remoteId) {
+    const nowCancelled = await recheckReceivedCancelled(l);
+    if (nowCancelled) {
+      if (ui.booted && !ui.locked) renderView();
+      toast('보내신 분이 예약을 취소한 편지예요.', 2800);
+      showAlert('취소된 편지예요', '보내신 분이 예약을 취소해서 더 이상 열 수 없어요.<br>보관함에서 ‘삭제’로 정리할 수 있어요.');
+      return;
+    }
+  }
   if (!isArrived(l)) {
     if (l.lock) openCountdownModal(l);
     else openEnvelopeOverlay(l, { mode: 'mailbox' });
@@ -2499,19 +2562,32 @@ function openCard(id) {
 }
 
 /* ---------- sealed countdown modal (content hidden) ---------- */
+function showCountdownArrivedUI(letter) {
+  const grid = document.getElementById('cd-grid');
+  if (!grid) return;
+  grid.innerHTML = `<div style="grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 0;color:var(--brown);font-weight:800;font-size:13.5px">${icon('envelope-open')} 도착 시간이 되었어요!</div>`;
+  grid.style.display = 'block';
+  const note = document.getElementById('cd-note');
+  if (note) note.textContent = '지금 봉투를 열어 편지를 읽어 보세요.';
+  const acts = document.getElementById('cd-actions');
+  if (acts) acts.innerHTML = `<button type="button" class="btn btn-secondary btn-sm" data-act="close-this-modal">닫기</button><button type="button" class="btn btn-primary btn-sm" data-act="open-from-countdown" data-id="${esc(letter.id)}" id="open-from-countdown">봉투 열기</button>`;
+}
 function openCountdownModal(letter) {
   clearTimers();
   const toName = toNameOf(letter);
   const fromName = fromNameOf(letter);
+  const received = isReceived(letter);
   const wrap = openModal(`<div class="modal modal-center cd-wrap" role="dialog" aria-modal="true" aria-labelledby="cd-title">
       ${envelopeHTML({ sealColor: letter.seal.color, sealWord: letter.seal.word, to: toName, from: fromName, stamp: null })}
       <h3 class="cd-title" id="cd-title">아직 봉인된 편지예요</h3>
-      <p class="cd-sub">${esc(toName)}에게 가는 편지가<br>도착을 기다리고 있어요.</p>
+      <p class="cd-sub">${received ? `${esc(fromName)}님이 보낸 편지가` : `${esc(toName)}에게 가는 편지가`}<br>도착을 기다리고 있어요.</p>
       <div class="cd-grid" id="cd-grid">${cdCellsHTML(new Date(letter.arriveAt).getTime() - Date.now())}</div>
       <p class="cd-date">${fmtDateTimeLong(letter.arriveAt)} 도착</p>
       <p class="cd-note" id="cd-note">도착 시각이 되면 봉투를 열 수 있어요. 내용은 그때까지 잠겨 있어요.</p>
       <div class="modal-actions row" style="width:100%;margin-top:14px" id="cd-actions">
-        <button type="button" class="btn btn-ghost btn-sm" data-act="ask-cancel" data-id="${esc(letter.id)}" style="border:1px solid var(--line)">예약 취소</button>
+        ${received
+          ? `<button type="button" class="btn btn-ghost btn-sm" data-act="ask-delete" data-id="${esc(letter.id)}" style="border:1px solid var(--line)">삭제</button>`
+          : `<button type="button" class="btn btn-ghost btn-sm" data-act="ask-cancel" data-id="${esc(letter.id)}" style="border:1px solid var(--line)">예약 취소</button>`}
         <button type="button" class="btn btn-primary btn-sm" data-act="close-this-modal">닫기</button>
       </div>
     </div>`, { id: 'countdown-modal' });
@@ -2524,12 +2600,24 @@ function openCountdownModal(letter) {
       clearInterval(tickHandle); tickHandle = null;
       if (done) return;
       done = true;
-      grid.innerHTML = `<div style="grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 0;color:var(--brown);font-weight:800;font-size:13.5px">${icon('envelope-open')} 도착 시간이 되었어요!</div>`;
-      grid.style.display = 'block';
-      const note = document.getElementById('cd-note');
-      if (note) note.textContent = '지금 봉투를 열어 편지를 읽어 보세요.';
-      const acts = document.getElementById('cd-actions');
-      if (acts) acts.innerHTML = `<button type="button" class="btn btn-secondary btn-sm" data-act="close-this-modal">닫기</button><button type="button" class="btn btn-primary btn-sm" data-act="open-from-countdown" data-id="${esc(letter.id)}" id="open-from-countdown">봉투 열기</button>`;
+      if (received && letter.remoteId) {
+        grid.innerHTML = `<div style="grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 0;color:var(--brown);font-weight:800;font-size:13.5px">${icon('clock')} 도착 시간을 확인하고 있어요...</div>`;
+        grid.style.display = 'block';
+        recheckReceivedCancelled(letter).then(cancelled => {
+          if (!document.getElementById('cd-grid')) return;
+          if (cancelled) {
+            const note = document.getElementById('cd-note');
+            if (note) note.textContent = '보내신 분이 예약을 취소한 편지예요. 더 이상 열 수 없어요.';
+            const acts = document.getElementById('cd-actions');
+            if (acts) acts.innerHTML = `<button type="button" class="btn btn-primary btn-sm" data-act="close-this-modal">닫기</button>`;
+            if (ui.booted && !ui.locked) renderView();
+            return;
+          }
+          showCountdownArrivedUI(letter);
+        });
+        return;
+      }
+      showCountdownArrivedUI(letter);
     } else {
       grid.innerHTML = cdCellsHTML(rem);
     }
@@ -2588,6 +2676,123 @@ async function askCancelReservation(id) {
   toast(hasRemote ? '예약을 취소했어요. 상대방 화면에도 취소 안내가 표시돼요.' : '예약을 취소했어요.', hasRemote ? 3200 : 2400);
 }
 
+/* ---------- 받은 편지 → 내 보관함/우체통에 저장 (direction: from_other) ---------- */
+function findStoredShared(l) {
+  if (!l || !state || !Array.isArray(state.letters)) return null;
+  if (l.remoteId) {
+    const byRemote = state.letters.find(x => x.remoteId && x.remoteId === l.remoteId);
+    if (byRemote) return byRemote;
+  }
+  if (l.dedupKey) return state.letters.find(x => x.dedupKey && x.dedupKey === l.dedupKey) || null;
+  return null;
+}
+function sharedSaveSlotHTML(l) {
+  if (!l) return '';
+  const saved = !!findStoredShared(l);
+  if (saved) {
+    return `<button type="button" class="btn btn-sm btn-block is-saved" id="shared-save-btn" data-act="save-shared" aria-label="이미 보관함에 저장돼 있어요" aria-pressed="true">보관함에 저장됨 ✓</button>
+      <button type="button" class="btn btn-ghost btn-sm btn-block" id="shared-saved-go-btn" data-act="go-shared-saved">보관함 보기 ${icon('chev-r', 'sm')}</button>`;
+  }
+  const locked = isLockedNow(l);
+  return `<button type="button" class="btn ${locked ? 'btn-primary' : 'btn-secondary'} btn-block" id="shared-save-btn" data-act="save-shared">${icon('archive')} ${locked ? '내 우체통에 담기' : '내 보관함에 저장'}</button>
+    <p class="shared-save-note">${locked ? '지금 담아 두면 도착할 때 우체통에서 열어 볼 수 있어요.' : '이 기기 보관함에 남겨 두고 언제든 다시 읽어요.'}</p>`;
+}
+function refreshSharedSaveSlots() {
+  if (!sharedLetter || sharedLetter.cancelled) return;
+  const html = sharedSaveSlotHTML(sharedLetter);
+  $$('[data-shared-save-slot]').forEach(slot => { slot.innerHTML = html; });
+}
+function buildReceivedLetter(l) {
+  const arrived = isArrived(l);
+  const opened = arrived && !!sharedOpened;
+  return normalizeLetter({
+    id: uid('ltr'),
+    direction: 'from_other',
+    title: l.title || '', body: l.body || '',
+    createdAt: l.createdAt || new Date().toISOString(),
+    arriveAt: l.arriveAt,
+    recipient: l.recipient || l.toName || '',
+    sender: l.senderName || l.fromName || '보낸 분',
+    paperTone: l.paperTone || 'ivory',
+    photos: Array.isArray(l.photos) ? l.photos.slice() : [],
+    seal: Object.assign({}, l.seal || {}),
+    stamp: l.stamp ? Object.assign({}, l.stamp) : null,
+    lock: true,
+    read: opened,
+    openedAt: opened ? new Date().toISOString() : null,
+    sample: false, shared: true,
+    savedAt: new Date().toISOString(),
+    remoteId: l.remoteId || '',
+    dedupKey: l.dedupKey || (l.remoteId ? ('l:' + l.remoteId) : ''),
+    cancelled: !!l.cancelled,
+  });
+}
+function markStoredSharedRead(l) {
+  const st = findStoredShared(l);
+  if (!st || st.cancelled) return;
+  if (!st.read && isArrived(st)) { st.read = true; st.openedAt = new Date().toISOString(); saveState(); }
+}
+async function saveSharedLetterToBox() {
+  const l = sharedLetter;
+  if (!l || !state) return false;
+  if (l.cancelled) { toast('취소된 편지라 보관함에 저장할 수 없어요.', 2800); return false; }
+  const existing = findStoredShared(l);
+  if (existing) {
+    refreshSharedSaveSlots();
+    toast('이미 보관함에 저장돼 있어요.');
+    return false;
+  }
+  const letter = buildReceivedLetter(l);
+  const prev = state.letters.slice();
+  state.letters.push(letter);
+  let res = null;
+  if (saveState(true)) res = { ok: true, photosDropped: false };
+  else {
+    state.letters = prev;
+    if (letter.photos && letter.photos.length) {
+      state.letters.push(Object.assign({}, letter, { photos: [], photosDropped: true }));
+      if (saveState(true)) res = { ok: true, photosDropped: true };
+      else state.letters = prev;
+    }
+  }
+  if (!res) {
+    state.letters = prev;
+    toast('저장 공간이 부족해 보관함에 저장하지 못했어요. 사진을 정리하거나 백업 후 다시 시도해 주세요.', 3800);
+    return false;
+  }
+  refreshSharedSaveSlots();
+  if (res.photosDropped) toast('저장 공간이 부족해 사진은 빼고 보관함에 저장했어요.', 3600);
+  else if (isArrived(letter)) toast('받은 편지를 내 보관함에 저장했어요.');
+  else toast('내 우체통에 담았어요. 도착 시각이 되면 보관함에서 열어 볼 수 있어요.', 3200);
+  return true;
+}
+function goSharedSaved() {
+  enterMainFromShared();
+  ui.archiveFilter = 'received';
+  ui.archiveQuery = '';
+  switchTab('archive', { fresh: false });
+  toast('받은 편지를 보관함에 모아 두었어요.');
+}
+function markStoredRemoteCancelled(remoteId) {
+  if (!remoteId || !state || !Array.isArray(state.letters)) return false;
+  let changed = false;
+  state.letters.forEach(x => { if (x.remoteId === remoteId && !x.cancelled) { x.cancelled = true; changed = true; } });
+  if (changed) saveState();
+  return changed;
+}
+async function recheckReceivedCancelled(l) {
+  if (!l || !isReceived(l) || !l.remoteId) return false;
+  try {
+    const doc = await firestoreGetLetter(l.remoteId, 3500);
+    if (!doc || fsDocToData(doc).cancelled === true) {
+      l.cancelled = true;
+      markStoredRemoteCancelled(l.remoteId);
+      return true;
+    }
+  } catch (e) { /* 오프라인·시간 초과면 로컬 사본 그대로 열어요 */ }
+  return false;
+}
+
 /* ---------- recipient shared view (#open= · #l=) ---------- */
 let sharedLoadToken = 0;
 let sharedRetryId = null;
@@ -2610,6 +2815,8 @@ function handleSharedHash(raw) {
   sharedLoadToken += 1;
   sharedRetryId = null;
   sharedShellOpen();
+  sharedPayloadRaw = String(raw == null ? '' : raw);
+  sharedOpened = false;
   let p = null;
   try { p = JSON.parse(b64urlDecode(decodeURIComponent(raw))); } catch (e) { p = null; }
   if (!p || p.v !== 1 || typeof p.a !== 'string' || typeof p.t !== 'string' || isNaN(new Date(p.a).getTime())) {
@@ -2621,13 +2828,17 @@ function handleSharedHash(raw) {
 function renderShared(p) {
   sharedPayload = p;
   sharedLetter = letterFromPayload(p);
+  sharedLetter.dedupKey = sharedPayloadRaw ? ('p:' + sha256HexFallback(utf8Bytes(sharedPayloadRaw)).slice(0, 24)) : '';
   document.body.classList.add('no-scroll');
   if (new Date(sharedLetter.arriveAt).getTime() > Date.now()) renderSharedLocked();
   else renderSharedArrived();
 }
 function renderSharedLetter(l) {
   sharedPayload = null;
+  sharedPayloadRaw = '';
+  sharedOpened = false;
   sharedLetter = l;
+  if (l && l.remoteId) l.dedupKey = 'l:' + l.remoteId;
   document.body.classList.add('no-scroll');
   if (new Date(sharedLetter.arriveAt).getTime() > Date.now()) renderSharedLocked();
   else renderSharedArrived();
@@ -2703,7 +2914,7 @@ async function handleRemoteSharedHash(rawId) {
     if (!doc) { renderSharedNotFound(); return; }
     const d = fsDocToData(doc);
     d.__id = docId;
-    if (d.cancelled === true) { renderSharedCancelled(); return; }
+    if (d.cancelled === true) { markStoredRemoteCancelled(docId); renderSharedCancelled(); return; }
     if (typeof d.arriveAt !== 'string' || !d.arriveAt || isNaN(new Date(d.arriveAt).getTime())) { renderSharedNotFound(); return; }
     renderSharedLetter(letterFromRemote(d));
   } catch (e) {
@@ -2717,7 +2928,7 @@ async function refreshRemoteSharedBeforeOpen(l) {
     const doc = await firestoreGetLetter(l.remoteId);
     if (!doc) { renderSharedNotFound(); return; }
     const d = fsDocToData(doc);
-    if (d.cancelled === true) { renderSharedCancelled(); return; }
+    if (d.cancelled === true) { markStoredRemoteCancelled(l.remoteId); renderSharedCancelled(); return; }
   } catch (e) { /* 네트워크 오류면 열 수 있는 편지 그대로 보여줘요 */ }
   renderSharedArrived();
 }
@@ -2732,7 +2943,7 @@ function startRemoteCancelPoll(l) {
       const doc = await firestoreGetLetter(l.remoteId);
       if (!doc) { clearInterval(sharedPollHandle); sharedPollHandle = null; renderSharedNotFound(); return; }
       const d = fsDocToData(doc);
-      if (d.cancelled === true) { clearInterval(sharedPollHandle); sharedPollHandle = null; renderSharedCancelled(); }
+      if (d.cancelled === true) { clearInterval(sharedPollHandle); sharedPollHandle = null; markStoredRemoteCancelled(l.remoteId); renderSharedCancelled(); }
     } catch (e) { /* 조용히 다음 주기에 다시 확인 */ }
   }, 15000);
 }
@@ -2750,6 +2961,7 @@ function renderSharedLocked() {
       <div class="cd-grid" id="shared-cd">${cdCellsHTML(new Date(l.arriveAt).getTime() - Date.now())}</div>
       <p class="shared-date" id="shared-date">${fmtDateTimeLong(l.arriveAt)} 개봉</p>
       <p class="shared-note">도착 시각이 되면 봉투가 저절로 열려요.<br>그때까지 편지 내용은 봉인되어 있어요.</p>
+      <div class="shared-save-slot" data-shared-save-slot id="shared-save-slot">${sharedSaveSlotHTML(l)}</div>
     </div>
     <div class="shared-foot"><b>소통 · SOTONG</b><br>${TAGLINE}</div>
   </div>`;
@@ -2781,6 +2993,7 @@ function renderSharedArrived() {
         ${envelopeHTML({ id: 'open-envelope', sealColor: l.seal.color, sealWord: l.seal.word, to: l.toName, from: l.fromName, stamp: l.stamp || null, sealAttrs: 'data-act="env-open" role="button" aria-label="봉투 열기" tabindex="0"' })}
         <button type="button" class="btn btn-primary env-open-btn" data-act="env-open" id="env-open-btn">${icon('envelope-open')} 봉투 열기</button>
         <p class="env-hint">봉인된 씰을 눌러도 봉투가 열려요</p>
+        <div class="shared-save-slot" data-shared-save-slot id="shared-save-slot">${sharedSaveSlotHTML(l)}</div>
       </div>
       <div class="shared-foot"><b>소통 · SOTONG</b><br>${TAGLINE}</div>
     </div>
@@ -2808,7 +3021,7 @@ function enterMainFromShared() {
   sharedRetryId = null;
   const sr = document.getElementById('shared-root');
   sr.hidden = true; sr.innerHTML = '';
-  sharedPayload = null; sharedLetter = null;
+  sharedPayload = null; sharedLetter = null; sharedPayloadRaw = ''; sharedOpened = false;
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; }
   document.body.classList.remove('no-scroll');
   startMainApp();
@@ -3207,7 +3420,11 @@ function applyImport(mode) {
   const notify = pi.settings && pi.settings.notify ? Object.assign({ enabled: true, time: '09:00' }, pi.settings.notify) : null;
   if (mode === 'merge') {
     const existing = new Set(state.letters.map(l => l.id));
-    const add = pi.letters.filter(l => !existing.has(l.id));
+    const existingRemote = new Set(state.letters.filter(l => l.remoteId).map(l => l.remoteId));
+    const existingDedup = new Set(state.letters.filter(l => l.dedupKey).map(l => l.dedupKey));
+    const add = pi.letters.filter(l => !existing.has(l.id)
+      && !(l.remoteId && existingRemote.has(l.remoteId))
+      && !(l.dedupKey && existingDedup.has(l.dedupKey)));
     state.letters = state.letters.concat(add);
     saveState();
     pendingImport = null;
@@ -3345,7 +3562,7 @@ function settingsHTML() {
       <div class="info-row"><span>문의</span><span>jellyfish202526@gmail.com</span></div>
       <div class="info-row"><span>버전</span><span>v1.0 (프로토타입)</span></div>
     </div>
-    <p class="set-note">내 편지는 이 브라우저(localStorage)에만 저장돼요. 카카오톡으로 보내는 예약 편지는 짧은 링크(#l=…)로 Firebase Firestore에 저장되어, 상대방이 어떤 기기에서 열어도 같은 편지를 볼 수 있어요.</p>
+    <p class="set-note">내 편지는 이 브라우저(localStorage)에만 저장돼요. 카카오톡으로 보내는 예약 편지는 짧은 링크(#l=…)로 Firebase Firestore에 저장되어, 상대방이 어떤 기기에서 열어도 같은 편지를 볼 수 있어요. 링크로 받은 편지는 ‘내 보관함에 저장’을 누르면 이 기기 보관함에도 함께 담겨요.</p>
 
     <p class="eyebrow" style="margin:20px 2px 0">샘플 데이터</p>
     <div class="set-group" id="set-sample-group">
@@ -3414,6 +3631,8 @@ function onClickDelegated(e) {
     case 'ask-delete-current': if (currentLetter && !currentLetter.shared) askDeleteLetter(currentLetter.id); break;
     case 'reply': if (currentLetter) startReply(currentLetter, el.dataset.span); break;
     case 'cta-home': enterMainFromShared(); break;
+    case 'save-shared': saveSharedLetterToBox(); break;
+    case 'go-shared-saved': goSharedSaved(); break;
     case 'retry-shared': if (sharedRetryId) handleRemoteSharedHash(sharedRetryId); break;
     case 'ask-delete': askDeleteLetter(el.dataset.id); break;
     case 'ask-cancel': askCancelReservation(el.dataset.id); break;
