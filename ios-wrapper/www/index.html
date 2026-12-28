@@ -607,6 +607,26 @@ h1, h2, h3, p { margin-top: 0; }
 .share-stack{ display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .share-stack .btn-sm{ height: 44px; }
 
+/* ---------- cloud backup (Apple login) ---------- */
+.cloud-ico{ width:38px; height:38px; border-radius:12px; background:var(--beige-2); color:var(--brown); display:grid; place-items:center; flex:none; }
+.cloud-ico .icon{ width:19px; height:19px; }
+.cloud-signin{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:48px; border-radius:14px; border:1px solid #1E1A16; background:#FFFFFF; color:#111111; font-weight:700; font-size:15px; cursor:pointer; font-family:inherit; }
+.cloud-signin svg{ width:17px; height:17px; fill:#111111; flex:none; }
+.cloud-signin:disabled{ opacity:.5; }
+.cloud-btn-row{ display:flex; gap:8px; flex-wrap:wrap; }
+.cloud-btn-row .set-btn{ flex:1 1 40%; height:40px; }
+.cloud-banner{ display:flex; align-items:center; gap:10px; background:var(--paper); border:1px solid var(--line); border-radius:var(--r-md); padding:11px 10px 11px 12px; box-shadow:var(--shadow-sm); margin:0 0 12px; }
+.cloud-banner .cb-ico{ width:34px; height:34px; border-radius:11px; background:var(--beige-2); color:var(--brown); display:grid; place-items:center; flex:none; }
+.cloud-banner .cb-txt{ flex:1; min-width:0; font-size:11.5px; color:var(--brown-dk); font-weight:700; line-height:1.5; }
+.cloud-banner .cb-go{ flex:none; border:1px solid #1E1A16; background:#FFF; color:#111; border-radius:999px; font-size:12px; font-weight:700; padding:8px 12px; cursor:pointer; white-space:nowrap; font-family:inherit; }
+.cloud-banner .cb-x{ border:0; background:transparent; color:var(--muted); padding:6px; cursor:pointer; flex:none; display:grid; place-items:center; }
+.cloud-warn{ color:#93493D !important; font-weight:700; }
+.cloud-meta{ display:flex; flex-direction:column; gap:7px; background:var(--beige-2); border-radius:12px; padding:11px 13px; font-size:12.5px; color:var(--brown-dk); margin:10px 0 2px; }
+.cloud-meta .cm-row2{ display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
+.cloud-meta .cm-row2 > span:first-child{ color:var(--muted); flex:none; }
+.cloud-meta .cm-row2 > :last-child{ text-align:right; }
+.cloud-prompt-signin{ margin-top:4px; }
+
 @keyframes fadeIn{ from{ opacity: 0; } to{ opacity: 1; } }
 @keyframes fadeOut{ from{ opacity: 1; } to{ opacity: 0; } }
 @keyframes sheetUp{ from{ transform: translateY(26px); opacity: .4; } to{ transform: translateY(0); opacity: 1; } }
@@ -1098,6 +1118,7 @@ function normalizeState(raw) {
   const st = Object.assign({ pin: null, notify: { enabled: true, time: '09:00' }, lastBackupAt: null }, s.settings || {});
   st.notify = Object.assign({ enabled: true, time: '09:00' }, st.notify || {});
   st.pin = st.pin && st.pin.hash && st.pin.salt ? st.pin : null;
+  st.cloud = cloudDefaults(st.cloud);
   s.settings = st;
   return s;
 }
@@ -1109,8 +1130,563 @@ function loadState() {
   } catch (e) { return null; }
 }
 function saveState(silent) {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); return true; }
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
   catch (e) { if (!silent) toast('저장 공간이 부족해요. 사진 수를 줄이거나 백업 후 정리해 주세요.'); return false; }
+  noteCloudChange();
+  return true;
+}
+
+/* ============================================================
+   클라우드 보관함 백업 (iOS 앱 전용 · Apple 로그인 → Firebase Firestore)
+   - 웹 브라우저에서는 window.SotongCloud 가 없으므로 모든 클라우드 기능이 조용히 꺼져요.
+   - 로컬 편지 · 링크 열람(#l=/#open=) · 공유는 로그인과 무관하게 그대로 동작해요.
+   ============================================================ */
+const cloudUi = { ready: false, signedIn: false, uid: '', busy: false, signingIn: false, timer: null, dirty: false, suppress: false, subscribed: false, restoreSlot: 'latest', lastBackups: null, lastRestoreFrom: false };
+const APPLE_LOGO_PATH = 'M16.37 1.43c0 1.14-.49 2.19-1.15 3.04-.66.86-1.74 1.52-2.8 1.44-.13-1.09.43-2.24 1.08-3.05.68-.88 1.85-1.54 2.87-1.43zM20.5 17.02c-.53 1.22-.78 1.77-1.46 2.85-.95 1.5-2.3 3.37-3.96 3.38-1.48.01-1.86-.96-3.87-.95-2.01.01-2.43.96-3.91.95-1.67-.01-2.94-1.69-3.89-3.19-2.68-4.25-2.96-9.24-1.31-11.89 1.17-1.88 3.02-2.98 4.77-2.98 1.78 0 2.89.97 4.36.97 1.42 0 2.29-.97 4.35-.97 1.56 0 3.21.85 4.39 2.31-3.86 2.11-3.23 7.62.53 9.52z';
+function appleLogoHTML() { return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${APPLE_LOGO_PATH}"/></svg>`; }
+function cloudApi() { const c = window.SotongCloud; return (c && c.available) ? c : null; }
+function cloudDefaults(s) {
+  return Object.assign({ uid: '', autoBackup: true, lastHash: '', lastBackupAt: 0, lastCounts: null, lastError: '', lastPhotosOmitted: 0, promptSeen: false, bannerDismissed: false, needResolve: false }, (s && typeof s === 'object') ? s : {});
+}
+function cloudSettings() {
+  if (!state) return null;
+  if (!state.settings) state.settings = {};
+  if (!state.settings.cloud || typeof state.settings.cloud !== 'object') {
+    state.settings.cloud = cloudDefaults(null);
+    return state.settings.cloud;
+  }
+  const cur = state.settings.cloud;
+  const d = cloudDefaults(null);
+  for (const k in d) { if (!(k in cur)) cur[k] = d[k]; }
+  return cur;
+}
+function cloudSignedInRaw() { return !!(cloudApi() && cloudUi.signedIn && cloudUi.uid); }
+function cloudLinked() {
+  const c = cloudApi(); const cs = cloudSettings();
+  return !!(c && cloudUi.signedIn && cloudUi.uid && cs && cs.uid === cloudUi.uid && !cs.needResolve);
+}
+function cloudErrText(code) {
+  switch (code) {
+    case 'cancel': return 'Apple 로그인을 취소했어요.';
+    case 'offline': return '인터넷에 연결되어 있지 않아요. 연결한 뒤 다시 시도해 주세요.';
+    case 'auth': return 'Apple 로그인이 만료됐어요. 다시 로그인해 주세요.';
+    case 'differentAccount': return '처음 로그인한 Apple 계정과 달라요. 같은 Apple 계정으로 다시 시도해 주세요.';
+    case 'tooBig': return '보관함이 너무 커서 클라우드 백업 용량을 넘었어요. 백업 파일로 내보내 보관해 주세요.';
+    case 'noBackup': return '복원할 클라우드 백업이 없어요.';
+    case 'corrupt': return '백업 데이터가 손상되어 복원할 수 없어요.';
+    case 'unsupported': return '이 기기에서는 압축된 백업을 풀 수 없어요. iOS를 최신으로 업데이트한 뒤 다시 시도해 주세요.';
+    case 'busy': return '지금 처리 중이에요. 잠시 후 다시 시도해 주세요.';
+    case 'unavailable': return '이 기기에서는 Apple 로그인을 사용할 수 없어요.';
+    default: return '클라우드 연결에 실패했어요. 잠시 후 다시 시도해 주세요.';
+  }
+}
+function cloudRefreshSettings() { if (ui.booted && ui.tab === 'settings' && !ui.locked) renderView(); }
+function cloudRefreshArchive() { const b = document.getElementById('cloud-archive-slot'); if (b) b.innerHTML = archiveCloudBannerHTML(); }
+function cloudCountsOf(letters) {
+  const photos = letters.reduce((n, l) => n + ((l && l.photos && l.photos.length) ? l.photos.length : 0), 0);
+  const received = letters.filter(l => l && l.direction === 'from_other').length;
+  return { letters: letters.length, received: received, photos: photos, omittedPhotos: 0 };
+}
+function buildCloudPayload() {
+  return { app: 'sotong', schema: 2, letters: state.letters.map(l => JSON.parse(JSON.stringify(l))), photosOmitted: { letters: 0, photos: 0 } };
+}
+function buildCloudStrippedPayload() {
+  let omittedLetters = 0, omittedPhotos = 0;
+  const letters = state.letters.map(l => {
+    const copy = JSON.parse(JSON.stringify(l));
+    if (copy.photos && copy.photos.length) { omittedPhotos += copy.photos.length; omittedLetters++; copy.photos = []; }
+    return copy;
+  });
+  return { app: 'sotong', schema: 2, letters: letters, photosOmitted: { letters: omittedLetters, photos: omittedPhotos } };
+}
+function cloudTeardown() {
+  if (cloudUi.timer) { clearTimeout(cloudUi.timer); cloudUi.timer = null; }
+  cloudUi.dirty = false;
+}
+function cloudSchedule(delay) {
+  const cs = cloudSettings();
+  if (!cloudLinked() || !cs || !cs.autoBackup) return;
+  cloudUi.dirty = true;
+  if (cloudUi.timer) clearTimeout(cloudUi.timer);
+  cloudUi.timer = setTimeout(() => { cloudUi.timer = null; cloudBackupNow({ manual: false }); }, Math.max(0, delay == null ? 2500 : delay));
+}
+function noteCloudChange() {
+  if (cloudUi.suppress || !state) return;
+  if (!cloudLinked()) return;
+  if (!cloudSettings().autoBackup) return;
+  cloudSchedule(2500);
+}
+async function cloudBackupNow(opts = {}) {
+  const manual = !!opts.manual && !opts.quiet;
+  const c = cloudApi();
+  if (!c) { if (manual) toast('iPhone 앱에서 Apple로 로그인한 뒤 사용할 수 있어요.'); return { ok: false, code: 'unavailable' }; }
+  const cs = cloudSettings();
+  if (!cloudLinked()) {
+    if (cloudSignedInRaw() && cs.needResolve) { if (manual) cloudOpenRestore(); return { ok: false, code: 'needResolve' }; }
+    if (manual) toast('먼저 Apple로 로그인해 주세요.');
+    return { ok: false, code: 'auth' };
+  }
+  if (cloudUi.busy) { if (manual) toast('지금 백업하고 있어요.'); return { ok: false, code: 'busy' }; }
+  cloudUi.busy = true;
+  if (cloudUi.timer) { clearTimeout(cloudUi.timer); cloudUi.timer = null; }
+  if (manual) cloudRefreshSettings();
+  try {
+    const payload = buildCloudPayload();
+    const jsonStr = JSON.stringify(payload);
+    const checksum = await sha256Hex(jsonStr);
+    const counts = cloudCountsOf(payload.letters);
+    if (cs.lastHash === checksum && cs.lastBackupAt) {
+      cloudUi.dirty = false;
+      if (manual) toast(`바뀐 내용이 없어요 · 마지막 백업 ${fmtDateTime(new Date(cs.lastBackupAt).toISOString())}`);
+      return { ok: true, skipped: true, counts: cs.lastCounts || counts };
+    }
+    const strip = async () => {
+      const p2 = buildCloudStrippedPayload();
+      const j2 = JSON.stringify(p2);
+      const h2 = await sha256Hex(j2);
+      const c2 = cloudCountsOf(p2.letters);
+      c2.omittedPhotos = p2.photosOmitted.photos;
+      return { jsonStr: j2, checksum: h2, counts: c2 };
+    };
+    let res;
+    try { res = await c.saveBackup({ jsonStr: jsonStr, checksum: checksum, counts: counts, strip: strip }); }
+    catch (e) { res = { ok: false, code: 'unknown' }; }
+    if (!res || !res.ok) {
+      cs.lastError = (res && res.code) || 'unknown';
+      cloudUi.suppress = true; saveState(true); cloudUi.suppress = false;
+      if (manual) toast(cloudErrText(cs.lastError), 3200);
+      if (manual) cloudRefreshSettings();
+      return res || { ok: false, code: 'unknown' };
+    }
+    const usedCounts = res.counts || counts;
+    cs.uid = cloudUi.uid; cs.lastError = '';
+    cs.lastHash = res.checksum || checksum;
+    cs.lastBackupAt = res.at || Date.now();
+    cs.lastCounts = usedCounts;
+    cs.lastPhotosOmitted = res.photosStripped ? (usedCounts.omittedPhotos || 0) : 0;
+    cs.needResolve = false;
+    cloudUi.dirty = false;
+    cloudUi.suppress = true; saveState(true); cloudUi.suppress = false;
+    if (manual) {
+      let msg = `클라우드에 백업했어요 · 편지 ${usedCounts.letters}통`;
+      if (res.photosStripped) msg += ` · 사진 ${cs.lastPhotosOmitted}장은 용량 때문에 이 기기에만 보관`;
+      toast(msg, res.photosStripped ? 4200 : 2800);
+    }
+    if (manual) cloudRefreshSettings();
+    return res;
+  } catch (e) {
+    cs.lastError = 'unknown';
+    cloudUi.suppress = true; saveState(true); cloudUi.suppress = false;
+    if (manual) { toast(cloudErrText('unknown')); cloudRefreshSettings(); }
+    return { ok: false, code: 'unknown' };
+  } finally {
+    cloudUi.busy = false;
+  }
+}
+function cloudOnAuthState(s) {
+  const wasSignedIn = cloudUi.signedIn;
+  cloudUi.ready = true;
+  cloudUi.signedIn = !!(s && s.signedIn);
+  cloudUi.uid = cloudUi.signedIn ? (s.uid || '') : '';
+  if (!cloudUi.signedIn) cloudTeardown();
+  if (cloudUi.signedIn && !wasSignedIn) {
+    const cs = cloudSettings();
+    if (cs && cs.uid === cloudUi.uid && !cs.needResolve) cloudSchedule(1200);
+  }
+  cloudRefreshSettings();
+  cloudRefreshArchive();
+}
+function cloudInit() {
+  if (cloudUi.subscribed) return;
+  cloudUi.subscribed = true;
+  const c = cloudApi();
+  if (!c) { cloudUi.ready = true; return; }
+  if (typeof c.onState === 'function') c.onState(cloudOnAuthState);
+  try {
+    Promise.resolve(c.restoreSession ? c.restoreSession() : null).then(cloudOnAuthState).catch(() => { cloudUi.ready = true; });
+  } catch (e) { cloudUi.ready = true; }
+}
+function cloudAppleButtonHTML(act, label, id) {
+  return `<button type="button" class="cloud-signin" data-act="${act}"${id ? ` id="${id}"` : ''}${cloudUi.signingIn ? ' disabled' : ''}>${appleLogoHTML()}<span>${esc(label || 'Apple로 로그인')}</span></button>`;
+}
+function localNonSampleCount() { return (state.letters || []).filter(l => l && !l.sample).length; }
+async function cloudDoSignIn() {
+  const c = cloudApi();
+  if (!c) { toast('iPhone 앱에서 Apple로 로그인할 수 있어요.'); return { ok: false, code: 'unavailable' }; }
+  if (cloudUi.signingIn) return { ok: false, code: 'busy' };
+  cloudUi.signingIn = true; cloudRefreshSettings();
+  let res;
+  try { res = await c.signIn(); } catch (e) { res = { ok: false, code: 'unknown' }; }
+  cloudUi.signingIn = false;
+  if (!res || !res.ok) {
+    if ((res && res.code) !== 'cancel') toast(cloudErrText(res && res.code), 3200);
+    cloudRefreshSettings();
+    return res || { ok: false, code: 'unknown' };
+  }
+  await cloudAfterSignIn(res.uid);
+  return res;
+}
+async function cloudAfterSignIn(uid) {
+  const c = cloudApi(); if (!c) return;
+  cloudUi.signedIn = true; cloudUi.uid = uid || cloudUi.uid || '';
+  const cs = cloudSettings();
+  cs.uid = cloudUi.uid; cs.autoBackup = true; cs.lastHash = ''; cs.lastBackupAt = 0; cs.lastCounts = null; cs.lastError = ''; cs.lastPhotosOmitted = 0; cs.needResolve = false; cs.promptSeen = true;
+  removeModal('cloud-prompt-modal');
+  cloudUi.suppress = true; saveState(true); cloudUi.suppress = false;
+  try { if (c.ensureProfile) await c.ensureProfile(); } catch (e) {}
+  let backups;
+  try { backups = await c.loadBackups(); } catch (e) { backups = { ok: false, code: 'unknown' }; }
+  if (backups && backups.ok && (backups.latest || backups.prev)) {
+    // 클라우드에 예전 백업이 있으면, 선택 전에는 로컬로 덮어쓰지 않아요.
+    cs.needResolve = true;
+    cloudUi.suppress = true; saveState(true); cloudUi.suppress = false;
+    cloudUi.restoreSlot = 'latest';
+    openCloudRestoreSheet({ fromSignIn: true, backups: backups });
+    cloudRefreshSettings();
+    return;
+  }
+  if (backups && !backups.ok) { toast(cloudErrText(backups.code), 3200); cloudRefreshSettings(); return; }
+  const r = await cloudBackupNow({ manual: false });
+  if (r && r.ok) {
+    const cnt = (r.counts && r.counts.letters != null) ? r.counts.letters : state.letters.length;
+    let m = `Apple 로그인 완료 · 보관함 편지 ${cnt}통을 클라우드에 백업했어요`;
+    if (r.photosStripped) m = `Apple 로그인 완료 · 편지 ${cnt}통 백업 (사진 ${cs.lastPhotosOmitted}장은 용량 때문에 이 기기에만 보관)`;
+    toast(m, 4000);
+  } else {
+    toast('Apple 로그인은 됐어요. 첫 백업은 잠시 후 다시 시도할게요.', 3200);
+  }
+  cloudRefreshSettings();
+}
+async function cloudDoSignOut() {
+  const c = cloudApi(); if (!c) return;
+  const ok = await showConfirm({
+    title: 'Apple 로그아웃할까요?',
+    text: '로그아웃해도 클라우드 백업은 그대로 남아 있고, 이 기기의 편지도 그대로 있어요.<br>다시 로그인하면 이어서 백업할 수 있어요.',
+    confirmLabel: '로그아웃', cancelLabel: '취소', iconName: 'cloud',
+  });
+  if (!ok) return;
+  try { await c.signOut(); } catch (e) {}
+  const cs = cloudSettings();
+  cs.uid = ''; cs.lastHash = ''; cs.lastBackupAt = 0; cs.lastCounts = null; cs.lastError = ''; cs.lastPhotosOmitted = 0; cs.needResolve = false;
+  cloudUi.signedIn = false; cloudUi.uid = ''; cloudTeardown();
+  cloudUi.suppress = true; saveState(true); cloudUi.suppress = false;
+  toast('Apple 로그아웃했어요 · 클라우드 백업은 그대로 남아 있어요');
+  cloudRefreshSettings();
+  cloudRefreshArchive();
+}
+function cloudMetaCountsText(c) {
+  c = c || {};
+  const parts = [`편지 ${c.letters || 0}통`];
+  if (c.received) parts.push(`받은 편지 ${c.received}통`);
+  if (c.photos) parts.push(`사진 ${c.photos}장`);
+  if (c.omittedPhotos) parts.push(`사진 ${c.omittedPhotos}장은 용량 때문에 제외`);
+  return parts.join(' · ');
+}
+function openCloudRestoreSheet(opts) {
+  const o = opts || {};
+  const backups = o.backups || null;
+  if (!backups) return;
+  cloudUi.lastBackups = backups;
+  cloudUi.lastRestoreFrom = !!o.fromSignIn;
+  const hasPrev = !!backups.prev;
+  const slot = (cloudUi.restoreSlot === 'prev' && backups.prev) ? 'prev' : 'latest';
+  const meta = backups[slot] || backups.latest || backups.prev;
+  if (!meta) return;
+  const when = meta.createdAt ? fmtDateTime(new Date(meta.createdAt).toISOString()) : '알 수 없음';
+  const localAll = state.letters.length;
+  const localReal = localNonSampleCount();
+  const slotHTML = hasPrev ? `<p class="hint" style="margin:10px 2px 4px">복원할 백업 시점</p><div class="filter-chips" role="tablist" aria-label="백업 시점 선택">
+      <button type="button" class="chip ${slot === 'latest' ? 'on' : ''}" data-act="cloud-restore-slot" data-slot="latest" role="tab" aria-selected="${slot === 'latest'}">최신 백업</button>
+      <button type="button" class="chip ${slot === 'prev' ? 'on' : ''}" data-act="cloud-restore-slot" data-slot="prev" role="tab" aria-selected="${slot === 'prev'}">직전 백업</button>
+    </div>` : '';
+  openModal(`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="cloud-restore-title">
+      <div class="modal-grip"></div>
+      <div class="modal-ico" style="background:#E8EEE3;color:#5C6B52">${icon('cloud')}</div>
+      <h3 class="modal-title" style="text-align:center" id="cloud-restore-title">클라우드 백업을 찾았어요</h3>
+      <p class="modal-text" style="text-align:center">Apple 계정에 저장된 보관함 백업이에요.</p>
+      ${slotHTML}
+      <div class="cloud-meta" id="cloud-restore-meta">
+        <div class="cm-row2"><span>백업 시각</span><b id="cloud-restore-when">${esc(when)}</b></div>
+        <div class="cm-row2"><span>백업 내용</span><span id="cloud-restore-counts">${esc(cloudMetaCountsText(meta.counts))}</span></div>
+        <div class="cm-row2"><span>이 기기 보관함</span><span id="cloud-restore-local">${localAll}통 (샘플 제외 ${localReal}통)</span></div>
+      </div>
+      <p class="hint" style="text-align:center">이 기기의 편지와 어떻게 합칠까요?</p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" data-act="cloud-restore-merge" id="cloud-restore-merge">기존 편지와 병합 복원 (같은 편지는 한 번만)</button>
+        <button type="button" class="btn btn-secondary" data-act="cloud-restore-replace" id="cloud-restore-replace">클라우드 백업으로 덮어쓰기</button>
+        ${(o.fromSignIn && localReal > 0) ? `<button type="button" class="btn btn-ghost" data-act="cloud-backup-local" id="cloud-backup-local">이 기기 편지로 클라우드 덮어쓰기</button>` : ''}
+        <button type="button" class="btn btn-ghost" data-act="close-this-modal" id="cloud-restore-later">나중에</button>
+      </div>
+    </div>`, { id: 'cloud-restore-modal', sheet: true });
+}
+async function cloudOpenRestore() {
+  const c = cloudApi();
+  if (!c) return;
+  if (!cloudSignedInRaw()) { toast('먼저 Apple로 로그인해 주세요.'); return; }
+  if (cloudUi.busy) { toast('지금 처리 중이에요. 잠시 후 다시 시도해 주세요.'); return; }
+  cloudUi.busy = true; cloudRefreshSettings();
+  let res;
+  try { res = await c.loadBackups(); } catch (e) { res = { ok: false, code: 'unknown' }; }
+  cloudUi.busy = false;
+  if (!res || !res.ok) { toast(cloudErrText(res && res.code), 3200); cloudRefreshSettings(); return; }
+  if (!res.latest && !res.prev) { toast('복원할 클라우드 백업이 없어요.'); cloudRefreshSettings(); return; }
+  cloudUi.restoreSlot = 'latest';
+  openCloudRestoreSheet({ fromSignIn: false, backups: res });
+  cloudRefreshSettings();
+}
+function cloudMergeLetters(localLetters, cloudLetters) {
+  const out = localLetters.slice();
+  const ids = new Set(out.map(l => l.id));
+  const remotes = new Set(out.filter(l => l.remoteId).map(l => l.remoteId));
+  const dedups = new Set(out.filter(l => l.dedupKey).map(l => l.dedupKey));
+  let added = 0;
+  for (const raw of cloudLetters) {
+    if (!raw || typeof raw !== 'object') continue;
+    let l;
+    try { l = normalizeLetter(JSON.parse(JSON.stringify(raw))); } catch (e) { continue; }
+    if (ids.has(l.id)) continue;
+    if (l.remoteId && remotes.has(l.remoteId)) continue;
+    if (l.dedupKey && dedups.has(l.dedupKey)) continue;
+    out.push(l); ids.add(l.id);
+    if (l.remoteId) remotes.add(l.remoteId);
+    if (l.dedupKey) dedups.add(l.dedupKey);
+    added++;
+  }
+  return { letters: out, added: added };
+}
+function cloudReplaceLetters(localLetters, cloudLetters) {
+  const localPhotos = new Map();
+  const localRead = new Map();
+  localLetters.forEach(l => {
+    if (l && l.id) { localPhotos.set(l.id, Array.isArray(l.photos) ? l.photos.slice() : []); localRead.set(l.id, !!l.read); }
+  });
+  const out = [];
+  for (const raw of cloudLetters) {
+    if (!raw || typeof raw !== 'object') continue;
+    let l;
+    try { l = normalizeLetter(JSON.parse(JSON.stringify(raw))); } catch (e) { continue; }
+    if ((!l.photos || !l.photos.length) && localPhotos.has(l.id) && localPhotos.get(l.id).length) l.photos = localPhotos.get(l.id).slice();
+    if (localRead.get(l.id) === true) l.read = true;
+    out.push(l);
+  }
+  return out;
+}
+async function cloudRestoreFromSlot(slot, mode) {
+  const c = cloudApi();
+  if (!c) return { ok: false, code: 'unavailable' };
+  if (cloudUi.busy) { toast('지금 처리 중이에요. 잠시 후 다시 시도해 주세요.'); return { ok: false, code: 'busy' }; }
+  const cs = cloudSettings();
+  if (!cloudSignedInRaw()) { toast('먼저 Apple로 로그인해 주세요.'); return { ok: false, code: 'auth' }; }
+  cloudUi.busy = true;
+  let r;
+  try { r = await c.loadBackupPayload(slot === 'prev' ? 'prev' : 'latest'); } catch (e) { r = { ok: false, code: 'unknown' }; }
+  cloudUi.busy = false;
+  if (!r || !r.ok) { toast(cloudErrText(r && r.code), 3200); return r || { ok: false, code: 'unknown' }; }
+  const p = r.payload;
+  if (!p || p.app !== 'sotong' || !Array.isArray(p.letters)) { toast(cloudErrText('corrupt'), 3200); return { ok: false, code: 'corrupt' }; }
+  const cloudLetters = p.letters.filter(x => x && typeof x === 'object');
+  const omittedPhotos = Number((p.photosOmitted && p.photosOmitted.photos) || 0);
+  if (mode === 'replace') {
+    state.letters = cloudReplaceLetters(state.letters, cloudLetters);
+    cs.uid = cloudUi.uid; cs.autoBackup = true; cs.needResolve = false; cs.lastError = '';
+    cs.lastHash = (r.meta && r.meta.checksum) || '';
+    cs.lastBackupAt = (r.meta && r.meta.createdAt) || Date.now();
+    cs.lastCounts = (r.meta && r.meta.counts) || cloudCountsOf(state.letters);
+    cs.lastPhotosOmitted = omittedPhotos;
+    cloudUi.suppress = true; saveState(); cloudUi.suppress = false;
+    cloudUi.dirty = false;
+    removeModal('cloud-restore-modal');
+    if (ui.tab !== 'settings') renderView();
+    cloudRefreshSettings();
+    toast(`클라우드 백업으로 복원했어요 · 편지 ${state.letters.length}통`, 3000);
+    if (omittedPhotos > 0) {
+      showAlert('복원을 마쳤어요', `편지 ${state.letters.length}통을 복원했어요.<br>사진 ${omittedPhotos}장은 백업 용량 때문에 클라우드에 포함되지 않아 이 기기의 사진만 남아 있어요.`);
+    }
+    return { ok: true, mode: 'replace', letters: state.letters.length, photosOmitted: omittedPhotos };
+  }
+  const merged = cloudMergeLetters(state.letters, cloudLetters);
+  state.letters = merged.letters;
+  cs.uid = cloudUi.uid; cs.autoBackup = true; cs.needResolve = false; cs.lastError = ''; cs.lastHash = '';
+  if (omittedPhotos > 0) cs.lastPhotosOmitted = omittedPhotos;
+  cloudUi.suppress = true; saveState(); cloudUi.suppress = false;
+  removeModal('cloud-restore-modal');
+  if (ui.tab !== 'settings') renderView();
+  cloudRefreshSettings();
+  toast(`백업과 병합했어요 · 편지 ${merged.added}통 추가`, 3000);
+  await cloudBackupNow({ manual: false }); // 병합된 보관함을 클라우드에도 다시 반영
+  cloudRefreshSettings();
+  return { ok: true, mode: 'merge', letters: state.letters.length, added: merged.added };
+}
+async function cloudBackupLocalOverwrite() {
+  const c = cloudApi(); if (!c) return { ok: false, code: 'unavailable' };
+  if (!cloudSignedInRaw()) return { ok: false, code: 'auth' };
+  if (cloudUi.busy) { toast('지금 처리 중이에요. 잠시 후 다시 시도해 주세요.'); return { ok: false, code: 'busy' }; }
+  const cs = cloudSettings();
+  cs.needResolve = false; cs.lastHash = ''; cs.autoBackup = true;
+  removeModal('cloud-restore-modal');
+  const r = await cloudBackupNow({ manual: false });
+  if (r && r.ok) {
+    let m = `이 기기 보관함 편지 ${state.letters.length}통을 클라우드에 백업했어요`;
+    if (r.photosStripped) m += ` (사진 ${cs.lastPhotosOmitted}장은 용량 때문에 이 기기에만 보관)`;
+    toast(m, 4000);
+  }
+  cloudRefreshSettings();
+  return r;
+}
+function openCloudDeleteSheet() {
+  openModal(`<div class="modal modal-center" role="dialog" aria-modal="true" aria-labelledby="cloud-del-title">
+      <div class="modal-ico" style="background:#F3E3DC;color:#93493D">${icon('trash')}</div>
+      <h3 class="modal-title" id="cloud-del-title">클라우드 계정을 삭제할까요?</h3>
+      <p class="modal-text">Apple 계정으로 한 번 더 확인한 뒤, <b>클라우드에 저장된 보관함 백업(latest · prev)과 계정 정보</b>를 모두 지워요.<br><b>이 기기의 편지와 사진은 그대로 남아요.</b></p>
+      <p class="hint" style="text-align:center">되돌릴 수 없어요.</p>
+      <div class="modal-actions row">
+        <button type="button" class="btn btn-secondary btn-sm" data-act="close-this-modal" id="cloud-del-cancel">취소</button>
+        <button type="button" class="btn btn-danger btn-sm" data-act="cloud-delete-confirm" id="cloud-delete-confirm">클라우드 계정 삭제</button>
+      </div>
+    </div>`, { id: 'cloud-delete-modal' });
+}
+function openCloudDeletedSheet() {
+  openModal(`<div class="modal modal-center" role="dialog" aria-modal="true" aria-labelledby="cloud-del-done-title">
+      <div class="modal-ico" style="background:#E8EEE3;color:#5C6B52">${icon('check')}</div>
+      <h3 class="modal-title" id="cloud-del-done-title">클라우드 계정과 백업을 삭제했어요</h3>
+      <p class="modal-text">클라우드에 있던 보관함 백업과 계정 정보가 모두 삭제됐어요.<br><b>이 기기의 편지와 사진은 그대로 남아 있어요.</b></p>
+      <p class="hint" style="text-align:center">Apple 계정의 '소통' 연결은 iPhone 설정 &gt; Apple 계정 &gt; Sign in with Apple에서 직접 끊을 수 있어요.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" data-act="close-this-modal" id="cloud-deleted-ok">확인</button>
+        <button type="button" class="btn btn-ghost" data-act="cloud-clear-local" id="cloud-clear-local" style="color:#93493D">이 기기의 편지도 모두 삭제</button>
+      </div>
+    </div>`, { id: 'cloud-deleted-modal' });
+}
+async function cloudDoDelete() {
+  const c = cloudApi();
+  if (!c || !cloudSignedInRaw()) { toast(cloudErrText('auth')); return { ok: false, code: 'auth' }; }
+  if (cloudUi.busy) { toast(cloudErrText('busy')); return { ok: false, code: 'busy' }; }
+  cloudUi.busy = true;
+  removeModal('cloud-delete-modal');
+  toast('Apple 계정으로 다시 확인하는 중…', 4000);
+  let r;
+  try { r = await c.deleteAccount(); } catch (e) { r = { ok: false, code: 'unknown' }; }
+  cloudUi.busy = false;
+  if (!r || !r.ok) {
+    if ((r && r.code) !== 'cancel') toast(cloudErrText(r && r.code), 3400);
+    cloudRefreshSettings();
+    return r || { ok: false, code: 'unknown' };
+  }
+  const cs = cloudSettings();
+  cs.uid = ''; cs.autoBackup = true; cs.lastHash = ''; cs.lastBackupAt = 0; cs.lastCounts = null; cs.lastError = ''; cs.lastPhotosOmitted = 0; cs.needResolve = false;
+  cloudUi.signedIn = false; cloudUi.uid = ''; cloudTeardown();
+  cloudUi.suppress = true; saveState(true); cloudUi.suppress = false;
+  removeModal('cloud-restore-modal');
+  openCloudDeletedSheet();
+  cloudRefreshSettings();
+  cloudRefreshArchive();
+  return r;
+}
+function archiveCloudBannerHTML() {
+  const c = cloudApi();
+  if (!c || !cloudUi.ready) return '';
+  const cs = cloudSettings();
+  if (!cs || cs.bannerDismissed || cloudSignedInRaw()) return '';
+  return `<div class="cloud-banner" id="cloud-archive-banner">
+    <span class="cb-ico">${icon('cloud')}</span>
+    <span class="cb-txt">Apple 로그인으로 보관함을 자동 백업해 앱 삭제 후에도 편지를 간직하세요</span>
+    <button type="button" class="cb-go" data-act="cloud-signin" id="cloud-banner-signin">로그인</button>
+    <button type="button" class="cb-x" data-act="cloud-banner-dismiss" id="cloud-banner-dismiss" aria-label="배너 닫기">${icon('x', 'sm')}</button>
+  </div>`;
+}
+function maybePromptCloudBackup(trigger) {
+  const c = cloudApi();
+  if (!c || !cloudUi.ready) return;
+  const cs = cloudSettings();
+  if (!cs || cloudSignedInRaw() || cs.promptSeen) return;
+  if (document.getElementById('cloud-prompt-modal') || document.getElementById('cloud-restore-modal')) return;
+  cs.promptSeen = true;
+  cloudUi.suppress = true; saveState(true); cloudUi.suppress = false;
+  const title = trigger === 'received' ? '받은 편지가 보관함에 담겼어요' : '편지가 보관함에 담겼어요';
+  openModal(`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="cloud-prompt-title">
+      <div class="modal-grip"></div>
+      <div class="modal-ico" style="background:#E8EEE3;color:#5C6B52">${icon('cloud')}</div>
+      <h3 class="modal-title" style="text-align:center" id="cloud-prompt-title">${esc(title)}</h3>
+      <p class="modal-text" style="text-align:center">Apple 로그인으로 보관함을 자동 백업해<br>앱 삭제 후에도 편지를 간직하세요.</p>
+      <div class="cloud-prompt-signin">${cloudAppleButtonHTML('cloud-signin', 'Apple로 로그인', 'cloud-prompt-signin')}</div>
+      <p class="hint" style="text-align:center">로그인하지 않아도 이 기기에는 그대로 저장돼요. 설정에서 언제든 켤 수 있어요.</p>
+      <div class="modal-actions"><button type="button" class="btn btn-ghost" data-act="close-this-modal" id="cloud-prompt-later">나중에</button></div>
+    </div>`, { id: 'cloud-prompt-modal', sheet: true });
+}
+function cloudSettingsHTML() {
+  const c = cloudApi();
+  const cs = cloudSettings();
+  const eyebrow = `<p class="eyebrow" style="margin:20px 2px 0">클라우드 백업</p>`;
+  if (!c) {
+    return `${eyebrow}
+    <div class="set-group" id="set-cloud-group">
+      <div class="set-row" id="cloud-web-row">
+        <div class="set-ico">${icon('cloud')}</div>
+        <div class="set-txt"><b>Apple 로그인 보관함 백업</b><small>iPhone 앱에서 Apple로 로그인하면 보관함을 클라우드에 자동 백업해 앱 삭제·기기 변경 후에도 편지를 간직해요. 지금은 웹 브라우저라 이 기기에만 저장돼요.</small></div>
+        <span class="badge badge-soon">iPhone 앱</span>
+      </div>
+    </div>
+    <p class="set-note">웹 버전은 로그인 없이 이 브라우저에만 저장돼요. 편지를 앱 삭제 후에도 간직하려면 iOS 앱에서 Apple로 로그인해 주세요.</p>`;
+  }
+  if (!cloudUi.ready) {
+    return `${eyebrow}
+    <div class="set-group" id="set-cloud-group"><div class="set-row"><div class="set-ico">${icon('cloud')}</div><div class="set-txt"><b>Apple 로그인 보관함 백업</b><small id="cloud-status-text">로그인 상태를 확인하는 중…</small></div></div></div>`;
+  }
+  if (!cloudSignedInRaw()) {
+    return `${eyebrow}
+    <div class="set-group" id="set-cloud-group">
+      <div class="set-row" id="cloud-signed-out-row">
+        <div class="set-ico">${icon('cloud')}</div>
+        <div class="set-txt"><b>Apple 로그인 보관함 백업</b><small id="cloud-status-text">Apple 로그인으로 보관함을 자동 백업해 앱 삭제 후에도 편지를 간직하세요.</small></div>
+      </div>
+      <div class="set-row" style="display:block" id="cloud-signin-row">
+        ${cloudAppleButtonHTML('cloud-signin', cloudUi.signingIn ? 'Apple 로그인 중…' : 'Apple로 로그인', 'cloud-signin-btn')}
+        <p class="hint" style="margin:8px 2px 0">쓴 편지와 받은 편지를 모두 내 Apple 계정에만 백업해요. Apple은 이메일·이름을 요청하지 않아요. 로그인하지 않아도 이 기기에 그대로 저장돼요.</p>
+      </div>
+    </div>
+    <p class="set-note" id="cloud-note">편지 본문·메타데이터는 Firebase Firestore(서울)에 HTTPS로 전송·보관돼요. 광고·추적 없음 · 종단간 암호화(E2EE)는 아직 적용되지 않았어요.</p>`;
+  }
+  if (cs.needResolve) {
+    return `${eyebrow}
+    <div class="set-group" id="set-cloud-group">
+      <div class="set-row" id="cloud-pending-row">
+        <div class="set-ico">${icon('cloud')}</div>
+        <div class="set-txt"><b>Apple 로그인됨 · 백업 선택 필요</b><small id="cloud-status-text">클라우드에 예전 보관함 백업이 있어요. 이 기기 편지와 병합할지, 백업으로 덮어쓸지 골라 주세요. 고르기 전에는 클라우드 백업을 덮어쓰지 않아요.</small></div>
+      </div>
+      <div class="set-row" style="display:block" id="cloud-resolve-row">
+        <div class="cloud-btn-row">
+          <button type="button" class="set-btn solid" data-act="cloud-restore" id="cloud-resolve-btn">${icon('download')} 복원 · 병합 고르기</button>
+          <button type="button" class="set-btn" data-act="cloud-signout" id="cloud-signout-btn">로그아웃</button>
+        </div>
+      </div>
+    </div>`;
+  }
+  const when = cs.lastBackupAt ? fmtDateTime(new Date(cs.lastBackupAt).toISOString()) : '아직 백업하지 않았어요';
+  const counts = cs.lastCounts || null;
+  const cntLine = counts ? ` · 편지 ${counts.letters || 0}통` : '';
+  const linked = cloudLinked();
+  const autoOn = !!(linked && cs.autoBackup);
+  return `${eyebrow}
+    <div class="set-group" id="set-cloud-group">
+      <div class="set-row" id="cloud-linked-row">
+        <div class="set-ico">${icon('cloud')}</div>
+        <div class="set-txt"><b>클라우드 백업 ${autoOn ? '켜짐' : '꺼짐'}</b><small id="cloud-status-text">Apple 로그인됨 · 마지막 백업 ${esc(when)}${esc(cntLine)}</small></div>
+        <label class="switch"><input type="checkbox" id="cloud-auto-toggle" ${cs.autoBackup ? 'checked' : ''} aria-label="클라우드 자동 백업"><span class="track"></span></label>
+      </div>
+      ${cs.lastError ? `<div class="set-row" id="cloud-error-row"><div class="set-ico" style="background:#F3E3DC;color:#93493D">${icon('info')}</div><div class="set-txt"><b>방금 백업하지 못했어요</b><small class="cloud-warn" id="cloud-error-text">${esc(cloudErrText(cs.lastError))}</small></div><div class="set-actions"><button type="button" class="set-btn" data-act="cloud-backup-now" id="cloud-retry-btn">다시 시도</button></div></div>` : ''}
+      ${cs.lastPhotosOmitted ? `<div class="set-row" id="cloud-photo-skip-row"><div class="set-ico">${icon('info')}</div><div class="set-txt"><b>사진은 용량 때문에 이 기기에만</b><small id="cloud-photo-skip-text">사진 ${cs.lastPhotosOmitted}장은 백업 용량(문서 1MB)을 넘어 클라우드에 올리지 않았어요. 편지 본문·메타데이터는 모두 백업됐어요.</small></div></div>` : ''}
+      <div class="set-row" style="display:block" id="cloud-actions-row">
+        <div class="cloud-btn-row">
+          <button type="button" class="set-btn solid" data-act="cloud-backup-now" id="cloud-backup-now-btn">${icon('upload')} 지금 백업</button>
+          <button type="button" class="set-btn" data-act="cloud-restore" id="cloud-restore-btn">${icon('download')} 백업에서 복원</button>
+        </div>
+        <div class="cloud-btn-row" style="margin-top:8px">
+          <button type="button" class="set-btn" data-act="cloud-signout" id="cloud-signout-btn">로그아웃</button>
+          <button type="button" class="set-btn danger" data-act="cloud-delete" id="cloud-delete-btn">클라우드 계정 삭제</button>
+        </div>
+      </div>
+    </div>
+    <p class="set-note" id="cloud-note">보관함(쓴 편지·받은 편지)은 바뀔 때마다 자동으로 클라우드(Firebase Firestore · 서울)에 백업돼요. 용량이 허용되면 사진도 함께 백업해요. 광고·추적 없음 · 종단간 암호화(E2EE)는 아직 적용되지 않았어요.</p>`;
 }
 
 /* ---------- sample letters ---------- */
@@ -1465,6 +2041,7 @@ function archiveHTML() {
       <div><p class="eyebrow">ARCHIVE</p><h1 class="page-title">보관함</h1><p class="page-sub">내가 쓴 편지와 링크로 받은 편지를 찾아볼 수 있어요.</p></div>
       <div class="head-chip">${state.letters.length}통</div>
     </div>
+    <div id="cloud-archive-slot">${archiveCloudBannerHTML()}</div>
     <div class="search-wrap">
       ${icon('search')}
       <input class="input" id="archive-search" type="search" placeholder="제목 · 본문 · 보낸 사람 · 받는 사람 검색" autocomplete="off" value="${esc(ui.archiveQuery)}" aria-label="보관함 검색">
@@ -2000,6 +2577,7 @@ async function sealLetter() {
     renderView();
     try { window.scrollTo(0, 0); } catch (e) {}
     toast('편지가 봉인되었어요.');
+    maybePromptCloudBackup('sent');
     return;
   }
   // 다른 사람에게 보내는 예약 편지 → Firestore 저장 후 #l=<id> 짧은 링크 생성
@@ -2028,6 +2606,7 @@ async function sealLetter() {
     toast(writeResult.remoteErrorMsg, 4200);
   } finally {
     sealBusy = false;
+    maybePromptCloudBackup('sent');
   }
 }
 function safeSaveWithRollback(prev) {
@@ -2764,6 +3343,7 @@ async function saveSharedLetterToBox() {
   if (res.photosDropped) toast('저장 공간이 부족해 사진은 빼고 보관함에 저장했어요.', 3600);
   else if (isArrived(letter)) toast('받은 편지를 내 보관함에 저장했어요.');
   else toast('내 우체통에 담았어요. 도착 시각이 되면 보관함에서 열어 볼 수 있어요.', 3200);
+  maybePromptCloudBackup('received');
   return true;
 }
 function goSharedSaved() {
@@ -3507,6 +4087,8 @@ function settingsHTML() {
     </div>
     <p class="set-note">지금은 설정만 저장돼요. 실제 기기 푸시 알림은 출시 버전에서 연결될 예정이에요.</p>
 
+    ${cloudSettingsHTML()}
+
     <p class="eyebrow" style="margin:20px 2px 0">백업 및 복원</p>
     <div class="set-group" id="set-backup-group">
       <div class="set-row">
@@ -3545,11 +4127,6 @@ function settingsHTML() {
         <div class="set-txt"><b>프리미엄 편지지 · 왁스 씰 팩</b><small>계절 편지지, 폴라로이드 프레임, 커스텀 문구·이니셜 도장.</small></div>
         <span class="badge badge-soon">예정</span>
       </div>
-      <div class="set-row" data-act="paid-preview" data-icon="cloud" data-title="안심 클라우드 보관 (5~10년)" data-desc="기기 변경에도 편지가 안전하도록 서버에 암호화해 장기 보관해요." role="button" tabindex="0" style="cursor:pointer">
-        <div class="set-ico">${icon('cloud')}</div>
-        <div class="set-txt"><b>안심 클라우드 보관 (5~10년)</b><small>기기 변경에도 편지가 안전하도록 서버에 암호화해 장기 보관해요.</small></div>
-        <span class="badge badge-soon">예정</span>
-      </div>
     </div>
     <p class="plan-note" id="paid-note">기본 편지 작성과 카톡 공유는 계속 무료예요. 아래 기능들은 정식 출시 이후 선택형으로 열릴 예정이에요.</p>
     <p class="plan-note">초기 버전은 모든 기본 기능이 무료예요. 추후 프리미엄 편지지·클라우드 자동 알림 등이 추가될 수 있어요.</p>
@@ -3562,7 +4139,7 @@ function settingsHTML() {
       <div class="info-row"><span>문의</span><span>jellyfish202526@gmail.com</span></div>
       <div class="info-row"><span>버전</span><span>v1.0 (프로토타입)</span></div>
     </div>
-    <p class="set-note">내 편지는 이 브라우저(localStorage)에만 저장돼요. 카카오톡으로 보내는 예약 편지는 짧은 링크(#l=…)로 Firebase Firestore에 저장되어, 상대방이 어떤 기기에서 열어도 같은 편지를 볼 수 있어요. 링크로 받은 편지는 ‘내 보관함에 저장’을 누르면 이 기기 보관함에도 함께 담겨요.</p>
+    <p class="set-note">내 편지는 기본으로 이 기기(localStorage)에 저장돼요. iPhone 앱에서 Apple로 로그인하면 보관함이 클라우드(Firebase Firestore · 서울)에도 자동 백업돼요. 카카오톡으로 보내는 예약 편지는 짧은 링크(#l=…)로 Firestore에 저장되어, 받는 사람은 로그인 없이 어떤 기기에서든 같은 편지를 열어 볼 수 있어요. 링크로 받은 편지는 ‘내 보관함에 저장’을 누르면 이 기기 보관함에도 함께 담겨요.</p>
 
     <p class="eyebrow" style="margin:20px 2px 0">샘플 데이터</p>
     <div class="set-group" id="set-sample-group">
@@ -3666,6 +4243,18 @@ function onClickDelegated(e) {
     case 'import-replace': applyImport('replace'); break;
     case 'ask-reset-samples': askResetSamples(); break;
     case 'ask-clear-all': askClearAll(); break;
+    case 'cloud-signin': cloudDoSignIn(); break;
+    case 'cloud-signout': cloudDoSignOut(); break;
+    case 'cloud-backup-now': cloudBackupNow({ manual: true }); break;
+    case 'cloud-restore': cloudOpenRestore(); break;
+    case 'cloud-restore-slot': cloudUi.restoreSlot = el.dataset.slot === 'prev' ? 'prev' : 'latest'; if (cloudUi.lastBackups) openCloudRestoreSheet({ fromSignIn: cloudUi.lastRestoreFrom, backups: cloudUi.lastBackups }); break;
+    case 'cloud-restore-merge': cloudRestoreFromSlot(cloudUi.restoreSlot, 'merge'); break;
+    case 'cloud-restore-replace': cloudRestoreFromSlot(cloudUi.restoreSlot, 'replace'); break;
+    case 'cloud-backup-local': cloudBackupLocalOverwrite(); break;
+    case 'cloud-delete': openCloudDeleteSheet(); break;
+    case 'cloud-delete-confirm': cloudDoDelete(); break;
+    case 'cloud-clear-local': removeModal('cloud-deleted-modal'); askClearAll(); break;
+    case 'cloud-banner-dismiss': { const ccs = cloudSettings(); ccs.bannerDismissed = true; cloudUi.suppress = true; saveState(true); cloudUi.suppress = false; cloudRefreshArchive(); break; }
     default: break;
   }
 }
@@ -3706,6 +4295,15 @@ function onChangeDelegated(e) {
       saveState();
       toast(`알림 시간을 ${t.value}로 저장했어요.`);
     }
+    return;
+  }
+  if (t.id === 'cloud-auto-toggle') {
+    const cs = cloudSettings();
+    cs.autoBackup = !!t.checked;
+    cloudUi.suppress = true; saveState(true); cloudUi.suppress = false;
+    if (cs.autoBackup) { cloudSchedule(500); toast('클라우드 자동 백업을 켰어요.'); }
+    else { cloudTeardown(); toast('클라우드 자동 백업을 껐어요 · 기존 백업은 그대로 남아 있어요.'); }
+    cloudRefreshSettings();
   }
 }
 function onKeyDown(e) {
@@ -3742,6 +4340,15 @@ function bindGlobalEvents() {
   document.addEventListener('keydown', onKeyDown);
   window.addEventListener('hashchange', onHashChange);
   document.getElementById('lightbox').addEventListener('click', (e) => { if (e.target.id === 'lightbox') closeLightbox(); });
+  // 앱을 백그라운드로 보내기 직전에 대기 중인 클라우드 백업을 바로 올려요.
+  document.addEventListener('visibilitychange', () => {
+    if (!state || !cloudLinked() || !cloudSettings().autoBackup) return;
+    if (document.hidden) { if (cloudUi.dirty) cloudBackupNow({ manual: false }); }
+    else if (cloudUi.dirty) cloudSchedule(1200);
+  });
+  window.addEventListener('pagehide', () => {
+    if (state && cloudUi.dirty && cloudLinked() && cloudSettings().autoBackup) cloudBackupNow({ manual: false });
+  });
 }
 
 /* ---------- boot ---------- */
@@ -3771,6 +4378,7 @@ function boot() {
   }
   resetDraft();
   bindGlobalEvents();
+  cloudInit();
   const hash = location.hash || '';
   if (hash.startsWith('#open=')) {
     handleSharedHash(hash.slice(6));
@@ -3796,11 +4404,30 @@ window.__sotong = {
   letterToFsFields, letterFromRemote, fsDocToData,
   prepareSharePhotos,
   getWriteResult: () => (writeResult ? JSON.parse(JSON.stringify(writeResult)) : null),
+  cloud: {
+    available: () => !!cloudApi(),
+    state: () => ({ ready: cloudUi.ready, signedIn: cloudUi.signedIn, uid: cloudUi.uid, linked: cloudLinked(), busy: cloudUi.busy, signingIn: cloudUi.signingIn, dirty: cloudUi.dirty, restoreSlot: cloudUi.restoreSlot }),
+    settings: () => JSON.parse(JSON.stringify(cloudSettings() || {})),
+    init: () => cloudInit(),
+    signIn: () => cloudDoSignIn(),
+    signOut: () => cloudDoSignOut(),
+    backupNow: (opts) => cloudBackupNow(Object.assign({ manual: true }, opts || {})),
+    openRestore: () => cloudOpenRestore(),
+    restore: (slot, mode) => cloudRestoreFromSlot(slot || 'latest', mode || 'merge'),
+    backupLocal: () => cloudBackupLocalOverwrite(),
+    deleteAccount: () => cloudDoDelete(),
+    buildPayload: () => buildCloudPayload(),
+    buildStrippedPayload: () => buildCloudStrippedPayload(),
+    mergeLetters: (a, b) => cloudMergeLetters(a, b),
+    replaceLetters: (a, b) => cloudReplaceLetters(a, b),
+    errText: (code) => cloudErrText(code),
+  },
 };
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();
 </script>
   <script src="sotong-native.js" defer></script>
+  <script src="sotong-cloud.js" defer></script>
 </body>
 </html>
