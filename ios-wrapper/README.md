@@ -17,7 +17,7 @@ ios-wrapper/
 ├── capacitor.config.json              appId com.anna.sotong · webDir www · 아이보리 배경 · StatusBar
 ├── sotong-native.js                   iOS 전용 네이티브 브리지 (www/index.html 끝에 <script> 1줄로 붙음)
 ├── scripts/
-│   ├── sync-www.mjs                   저장소 루트 웹 파일 → www/ 복사 + sotong-native.js 주입
+│   ├── sync-www.mjs                   저장소 루트 웹 파일 + assets/audio/*.mp3 → www/ 복사 + sotong-native.js 주입
 │   └── patch-ios.mjs                  cap add ios 가 만든 Xcode 프로젝트에 소통 설정 패치 (멱등)
 ├── assets/
 │   ├── appicon-1024.png               App Store 아이콘 (1024×1024, RGB, 알파 없음)
@@ -25,6 +25,7 @@ ios-wrapper/
 ├── www/                               ← sync-www 가 만든 로컬 번들 (앱 안에 들어가는 실제 화면)
 │   ├── index.html                     저장소 루트 index.html + <script src="sotong-native.js" defer>
 │   ├── sotong-native.js
+│   ├── assets/audio/                  intro-sharak.mp3 · env-open.mp3 · sound-tick.mp3 (실제 종이 소리)
 │   ├── icon-512.png · apple-touch-icon.png
 │   └── privacy.html · support.html
 └── ios/App/                           ← `npx cap add ios` 가 만든 Xcode 프로젝트 (patch-ios 적용 상태로 포함)

@@ -779,6 +779,11 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, s
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="lightbox" id="lightbox" hidden></div>
 
+<!-- 종이 소리 (실제 MP3 · iOS WKWebView 에서도 들리도록 Web Audio 합성 대신 <audio> 로 재생) -->
+<audio id="sfx-intro" src="assets/audio/intro-sharak.mp3" preload="auto" playsinline aria-hidden="true" style="position:absolute;width:0;height:0;opacity:0;pointer-events:none"></audio>
+<audio id="sfx-env" src="assets/audio/env-open.mp3" preload="auto" playsinline aria-hidden="true" style="position:absolute;width:0;height:0;opacity:0;pointer-events:none"></audio>
+<audio id="sfx-tick" src="assets/audio/sound-tick.mp3" preload="auto" playsinline aria-hidden="true" style="position:absolute;width:0;height:0;opacity:0;pointer-events:none"></audio>
+
 <script>
 'use strict';
 /* ============================================================
@@ -3060,6 +3065,83 @@ function getEnvAudioCtx() {
     return envAudioCtx;
   } catch (e) { return null; }
 }
+/* ---------- 실제 MP3 종이 소리 (iOS WKWebView <audio>) · Web Audio 합성은 비상용 fallback ---------- */
+const SFX_FILES = { intro: 'assets/audio/intro-sharak.mp3', env: 'assets/audio/env-open.mp3', tick: 'assets/audio/sound-tick.mp3' };
+const SFX_IDS = { intro: 'sfx-intro', env: 'sfx-env', tick: 'sfx-tick' };
+const sfxCache = {};
+let sfxUnlocked = false;
+let introSoundPlayed = false;      // 이번 실행에서 "사라락"이 실제로 시작됐는지
+let introShownThisLaunch = false;  // 이번 실행에서 인트로를 보여 줬는지
+let introShownAt = 0;
+function sfxEl(name) {
+  if (sfxCache[name]) return sfxCache[name];
+  let el = document.getElementById(SFX_IDS[name] || ('sfx-' + name));
+  if (!el) {
+    el = document.createElement('audio');
+    el.id = SFX_IDS[name] || ('sfx-' + name);
+    el.preload = 'auto';
+    el.setAttribute('playsinline', '');
+    el.setAttribute('aria-hidden', 'true');
+    el.style.cssText = 'position:absolute;width:0;height:0;opacity:0;pointer-events:none';
+    el.src = SFX_FILES[name];
+    (document.body || document.documentElement).appendChild(el);
+  }
+  sfxCache[name] = el;
+  return el;
+}
+function unlockSfx() {
+  /* 첫 사용자 제스처 안에서 각 <audio> 를 아주 짧게(무음) 재생→정지시켜 iOS 의 재생 잠금을 풀어 둔다.
+     이후 코드에서 el.play() 를 불러도 iOS WKWebView / Safari 가 막지 않는다. */
+  if (sfxUnlocked) return;
+  sfxUnlocked = true;
+  Object.keys(SFX_FILES).forEach((name) => {
+    const el = sfxEl(name);
+    if (!el || typeof el.play !== 'function') return;
+    el._sfxToken = (el._sfxToken || 0) + 1;
+    const token = el._sfxToken;
+    try {
+      el.muted = true;
+      const p = el.play();
+      const settle = () => {
+        if (el._sfxToken !== token) return; // 그 사이 playSfx 가 이 요소를 실제로 재생했으면 건드리지 않는다
+        try { el.pause(); el.currentTime = 0; } catch (e) {}
+        try { el.muted = false; } catch (e) {}
+      };
+      if (p && typeof p.then === 'function') {
+        p.then(settle).catch(() => { if (el._sfxToken === token) { try { el.muted = false; } catch (e) {} } });
+      } else settle();
+    } catch (e) { try { el.muted = false; } catch (_) {} }
+  });
+  try { const ctx = getEnvAudioCtx(); if (ctx && ctx.resume) ctx.resume(); } catch (e) {}
+}
+function playSfx(name, volume, fallback, onFail) {
+  /* MP3 <audio> 재생을 먼저 시도하고, 실패(재생 차단·미지원)했을 때만 Web Audio 합성으로 넘어간다.
+     반환값: <audio>.play() 를 시작했으면 true, 합성으로 넘어갔으면 false. */
+  let el = null;
+  try { el = sfxEl(name); } catch (e) { el = null; }
+  if (el && typeof el.play === 'function') {
+    try {
+      el._sfxToken = (el._sfxToken || 0) + 1;
+      try { el.pause(); } catch (e) {}
+      try { el.currentTime = 0; } catch (e) {}
+      try { el.muted = false; } catch (e) {}
+      try { el.volume = Math.max(0, Math.min(1, volume == null ? 1 : volume)); } catch (e) {} // iOS 는 volume 설정을 무시할 뿐 오류는 아니다
+      const p = el.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          let fbOk = false;
+          try { if (fallback) fbOk = !!fallback(); } catch (e) { fbOk = false; }
+          try { if (onFail) onFail(fbOk); } catch (e) {}
+        });
+      }
+      return true;
+    } catch (e) { /* play() 가 동기적으로 던지면 합성으로 */ }
+  }
+  let fbOk = false;
+  try { if (fallback) fbOk = !!fallback(); } catch (e) { fbOk = false; }
+  try { if (onFail) onFail(fbOk); } catch (e) {}
+  return false;
+}
 function setEnvSound(next) {
   try { localStorage.setItem(ENV_SOUND_KEY, next ? 'on' : 'off'); } catch (e) {}
   $$('.env-sound-toggle').forEach(b => { b.outerHTML = envSoundToggleHTML(); });
@@ -3103,24 +3185,33 @@ function envNoiseLayer(ctx, out, start, dur, fFrom, fTo, q, pts) {
   src.start(start); src.stop(start + dur + 0.02);
 }
 function playEnvSoundTick() {
-  /* speaker-on confirmation: tiny soft paper rustle */
-  if (!envSoundOn()) return;
+  /* speaker-on confirmation: tiny soft paper tick */
+  if (!envSoundOn()) return false;
+  return playSfx('tick', 0.9, synthEnvSoundTick);
+}
+function synthEnvSoundTick() {
+  /* Web Audio fallback for the tick (only if the MP3 <audio> cannot play) */
   try {
     const ctx = getEnvAudioCtx();
-    if (!ctx) return;
+    if (!ctx || ctx.state === 'suspended') return false;
     const t0 = ctx.currentTime + 0.01;
     const master = ctx.createGain();
     master.gain.value = 0.9;
     master.connect(ctx.destination);
     envNoiseLayer(ctx, master, t0, 0.13, 1500, 2400, 1.0, [[0.03, 0.28], [0.06, 0.14], [0.13, 0.0001]]);
-  } catch (e) {}
+    return true;
+  } catch (e) { return false; }
 }
 function playEnvSound() {
-  /* pure paper & wax-seal ASMR — no musical notes */
-  if (!envSoundOn()) return;
+  /* pure paper & wax-seal ASMR — real env-open.mp3, Web Audio synth only as fallback */
+  if (!envSoundOn()) return false;
+  return playSfx('env', 1.0, synthEnvSound);
+}
+function synthEnvSound() {
+  /* Web Audio fallback for the envelope opening (only if the MP3 <audio> cannot play) */
   try {
     const ctx = getEnvAudioCtx();
-    if (!ctx) return;
+    if (!ctx || ctx.state === 'suspended') return false;
     const t0 = ctx.currentTime + 0.005;
     const master = ctx.createGain();
     master.gain.value = 0.96;
@@ -3157,14 +3248,25 @@ function playEnvSound() {
       [0.085, 0.71 * jit], [0.18, 0.79 * jit], [0.30, 0.60 * jit],
       [0.38, 0.69 * jit], [0.44, 0.34 * jit], [0.50, 0.0001]
     ]);
-  } catch (e) {}
+    return true;
+  } catch (e) { return false; }
 }
-/* 앱 열기 / 잠금 해제 인트로용 “사라락” — 부드러운 종이 넘기는 소리 (Web Audio 합성 · 설정의 종이 소리 연동) */
+/* 앱 열기 / 잠금 해제 인트로용 “사라락” — 실제 intro-sharak.mp3 재생 (실패 시에만 Web Audio 합성 · 설정의 종이 소리 연동) */
 function playIntroPaperSound() {
-  if (!envSoundOn()) return;
+  if (!envSoundOn()) return false;
+  if (introSoundPlayed) return true;
+  const started = playSfx('intro', 0.86, synthIntroPaperSound, (fallbackOk) => {
+    /* MP3 재생이 막혔고 합성음도 내지 못했으면, 다음 사용자 제스처에서 다시 시도한다 */
+    if (!fallbackOk) introSoundPlayed = false;
+  });
+  if (started) introSoundPlayed = true;
+  return started;
+}
+function synthIntroPaperSound() {
+  /* Web Audio fallback for the intro "사라락" (only if the MP3 <audio> cannot play) */
   try {
     const ctx = getEnvAudioCtx();
-    if (!ctx || ctx.state === 'suspended') return; // iOS 자동재생 차단 상태이면 조용히 넘어간다
+    if (!ctx || ctx.state === 'suspended') return false; // iOS 자동재생 차단 상태이면 조용히 넘어간다
     const t0 = ctx.currentTime + 0.02;
     const master = ctx.createGain();
     master.gain.value = 0.82;
@@ -3178,7 +3280,8 @@ function playIntroPaperSound() {
     envNoiseLayer(ctx, master, t0 + 0.20, 0.40, 1100, 2100, 0.9, [
       [0.06, 0.42 * jit], [0.14, 0.26 * jit], [0.26, 0.30 * jit], [0.34, 0.12 * jit], [0.40, 0.0001]
     ]);
-  } catch (e) {}
+    return true;
+  } catch (e) { return false; }
 }
 function spawnEnvelopeParticles(env) {
   if (!env) return;
@@ -4124,6 +4227,8 @@ function showIntro(opts = {}) {
   el.classList.remove('out', 'fast');
   void el.offsetWidth;
   document.body.classList.add('no-scroll');
+  introShownThisLaunch = true;
+  introShownAt = Date.now();
   playIntroPaperSound();
   const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const ms = opts.duration != null ? opts.duration : 1050;
@@ -4558,8 +4663,18 @@ function onHashChange() {
   else if (h.startsWith('#l=')) handleRemoteSharedHash(h.slice(3));
 }
 
+function onSfxGesture() {
+  /* 첫 사용자 제스처(그리고 인트로를 막 지난 순간)에만: <audio> 잠금 해제 + 인트로 소리 재시도 */
+  if (!sfxUnlocked) unlockSfx();
+  if (!envSoundOn() || !introShownThisLaunch || introSoundPlayed) return;
+  if (introOpen() || Date.now() - introShownAt < 4000) playIntroPaperSound();
+}
 function bindGlobalEvents() {
   document.addEventListener('click', onClickDelegated);
+  document.addEventListener('pointerdown', onSfxGesture, { capture: true, passive: true });
+  document.addEventListener('touchstart', onSfxGesture, { capture: true, passive: true });
+  document.addEventListener('click', onSfxGesture, { capture: true, passive: true });
+  document.addEventListener('keydown', onSfxGesture, { capture: true, passive: true });
   const introEl = document.getElementById('intro-screen');
   if (introEl) introEl.addEventListener('click', () => { if (introOpen()) hideIntro(true); });
   document.addEventListener('input', onInputDelegated);
@@ -4639,6 +4754,15 @@ window.__sotong = {
   letterToFsFields, letterFromRemote, fsDocToData,
   prepareSharePhotos,
   getWriteResult: () => (writeResult ? JSON.parse(JSON.stringify(writeResult)) : null),
+  sfx: {
+    files: () => Object.assign({}, SFX_FILES),
+    state: () => ({ unlocked: sfxUnlocked, introSoundPlayed, introShownThisLaunch, introShownAt, introOpen: introOpen(), soundOn: envSoundOn() }),
+    element: (name) => sfxEl(name),
+    unlock: () => unlockSfx(),
+    playIntro: () => playIntroPaperSound(),
+    playEnv: () => playEnvSound(),
+    playTick: () => playEnvSoundTick(),
+  },
   cloud: {
     available: () => !!cloudApi(),
     state: () => ({ ready: cloudUi.ready, signedIn: cloudUi.signedIn, uid: cloudUi.uid, linked: cloudLinked(), busy: cloudUi.busy, signingIn: cloudUi.signingIn, dirty: cloudUi.dirty, restoreSlot: cloudUi.restoreSlot }),

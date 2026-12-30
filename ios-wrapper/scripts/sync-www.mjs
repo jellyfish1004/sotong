@@ -30,6 +30,8 @@ const REPO = path.resolve(argValue('--repo') || process.env.SOTONG_REPO_ROOT || 
 const WWW = path.join(WRAPPER, 'www');
 
 const COPIES = ['index.html', 'icon-512.png', 'apple-touch-icon.png', 'privacy.html', 'support.html'];
+const AUDIO_SRC = path.join(REPO, 'assets', 'audio');
+const AUDIO_DEST = path.join(WWW, 'assets', 'audio');
 const BRIDGE = 'sotong-native.js';
 const BRIDGE_TAG = '<script src="sotong-native.js" defer></script>';
 const CLOUD_SRC = path.join(WRAPPER, 'cloud', 'sotong-cloud.src.js');
@@ -48,6 +50,24 @@ for (const f of COPIES) {
   fs.copyFileSync(path.join(REPO, f), path.join(WWW, f));
 }
 fs.copyFileSync(path.join(WRAPPER, BRIDGE), path.join(WWW, BRIDGE));
+
+/* ---------- 종이 소리 MP3 (assets/audio → www/assets/audio) ---------- */
+if (fs.existsSync(AUDIO_SRC)) {
+  fs.rmSync(AUDIO_DEST, { recursive: true, force: true });
+  fs.mkdirSync(AUDIO_DEST, { recursive: true });
+  const audioFiles = fs.readdirSync(AUDIO_SRC).filter((f) => f.toLowerCase().endsWith('.mp3')).sort();
+  if (!audioFiles.length) {
+    console.error(`[sync-www] ${AUDIO_SRC} 에 .mp3 파일이 없습니다.`);
+    process.exit(1);
+  }
+  for (const f of audioFiles) {
+    fs.copyFileSync(path.join(AUDIO_SRC, f), path.join(AUDIO_DEST, f));
+  }
+  console.log(`[sync-www] assets/audio → ${AUDIO_DEST} (${audioFiles.join(', ')})`);
+} else {
+  console.error(`[sync-www] 종이 소리 폴더가 없습니다: ${AUDIO_SRC}`);
+  process.exit(1);
+}
 
 /* ---------- 클라우드 번들 (firebase/app + firebase/auth → IIFE, 전역 window.SotongCloud) ---------- */
 if (fs.existsSync(CLOUD_SRC)) {
@@ -87,5 +107,15 @@ injectTag(BRIDGE, BRIDGE_TAG, BRIDGE);
 injectTag('sotong-cloud.js', CLOUD_TAG, 'sotong-cloud.js');
 fs.writeFileSync(idxPath, html, 'utf8');
 
-const total = fs.readdirSync(WWW).reduce((n, f) => n + fs.statSync(path.join(WWW, f)).size, 0);
-console.log(`[sync-www] ${REPO} → ${WWW} (${fs.readdirSync(WWW).length}개 파일, ${(total / 1024).toFixed(0)} KB)`);
+function sumDir(dir) {
+  let n = 0;
+  let count = 0;
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) { const r = sumDir(p); n += r.n; count += r.count; }
+    else { n += fs.statSync(p).size; count += 1; }
+  }
+  return { n, count };
+}
+const total = sumDir(WWW);
+console.log(`[sync-www] ${REPO} → ${WWW} (${total.count}개 파일, ${(total.n / 1024).toFixed(0)} KB)`);
