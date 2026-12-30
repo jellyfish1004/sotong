@@ -104,7 +104,7 @@ h1, h2, h3, p { margin-top: 0; }
 
 /* ---------- shared bits ---------- */
 .eyebrow{ font-size: 10px; letter-spacing: .16em; color: var(--brown-lt); font-weight: 700; margin: 0 0 4px; text-transform: uppercase; }
-.page-head{ display:flex; align-items:flex-end; justify-content: space-between; gap: 12px; padding: 22px 2px 14px; }
+.page-head{ display:flex; align-items:flex-end; justify-content: space-between; gap: 12px; padding: calc(18px + env(safe-area-inset-top)) 2px 14px; }
 .page-title{ font-family: var(--font-serif); font-size: 24px; font-weight: 700; letter-spacing: -.01em; margin: 0; line-height: 1.2; }
 .page-sub{ font-size: 12px; color: var(--muted); margin: 4px 0 0; }
 .head-chip{ flex: none; font-size: 11.5px; color: var(--brown); background: var(--beige-2); border: 1px solid var(--line); padding: 6px 11px; border-radius: 999px; font-weight: 700; white-space: nowrap; }
@@ -183,26 +183,27 @@ h1, h2, h3, p { margin-top: 0; }
 .empty .icon{ width: 30px; height: 30px; color: #BEA98E; margin: 0 auto 10px; stroke-width: 1.4; }
 
 /* ---------- home ---------- */
-.brand-row{ display:flex; align-items:center; gap: 10px; padding-top: calc(18px + env(safe-area-inset-top)); }
+.brand-row{ display:flex; align-items:center; gap: 10px; padding-top: calc(10px + env(safe-area-inset-top)); }
 .brand-mark{ width: 38px; height: 38px; border-radius: 13px; background: var(--beige); color: var(--brown); display:grid; place-items:center; flex: none; box-shadow: inset 0 0 0 1px rgba(255,253,249,.5); }
 .brand-mark .icon{ width: 21px; height: 21px; }
 .brand-name{ font-family: var(--font-serif); font-size: 19px; font-weight: 700; letter-spacing: .03em; line-height: 1.1; }
 .brand-sub{ font-size: 10.5px; color: var(--brown-lt); letter-spacing: .01em; margin-top: 2px; }
 .today-pill{ margin-left: auto; font-size: 11.5px; color: var(--brown); background: var(--beige-2); border: 1px solid var(--line); padding: 6px 10px; border-radius: 999px; font-weight: 700; white-space: nowrap; }
-.hero{ padding: 24px 2px 16px; }
-.hero-date{ font-size: 12.5px; color: var(--muted); margin: 0 0 8px; letter-spacing: .01em; }
-.hero-title{ font-family: var(--font-serif); font-size: 25px; line-height: 1.42; margin: 0; letter-spacing: -.015em; font-weight: 700; }
+.hero{ padding: 14px 2px 4px; }
+.hero-date{ font-size: 12.5px; color: var(--muted); margin: 0 0 6px; letter-spacing: .01em; }
+.hero-title{ font-family: var(--font-serif); font-size: 25px; line-height: 1.36; margin: 0; letter-spacing: -.015em; font-weight: 700; }
 .hero-sub{ font-size: 12.5px; color: var(--brown-lt); margin: 10px 0 0; letter-spacing: .01em; }
 
 .arrived-banner{
-  width: 100%; border: 0; cursor: pointer; text-align: left; display: flex; align-items: center; gap: 13px;
-  padding: 16px 15px; border-radius: 22px; color: #FFF9F0; position: relative; overflow: hidden;
+  width: 100%; border: 0; cursor: pointer; text-align: left; display: flex; align-items: center; gap: 12px;
+  padding: 11px 14px; border-radius: 18px; color: #FFF9F0; position: relative; overflow: hidden;
   background: linear-gradient(135deg, #6B4F3B 0%, #7C5B44 55%, #8A674D 100%);
-  box-shadow: 0 16px 30px -12px rgba(84,60,44,.55); margin: 2px 0 18px;
+  box-shadow: 0 14px 26px -12px rgba(84,60,44,.55); margin: 0 0 12px;
 }
 .arrived-banner::after{ content:''; position:absolute; right: -28px; top: -34px; width: 130px; height: 130px; border-radius: 50%; background: rgba(255,247,235,.08); }
-.arrived-ico{ width: 46px; height: 46px; border-radius: 14px; background: rgba(255,249,240,.15); display:grid; place-items:center; flex: none; }
-.arrived-ico .icon{ width: 24px; height: 24px; }
+.arrived-ico{ width: 40px; height: 40px; border-radius: 13px; background: rgba(255,249,240,.15); display:grid; place-items:center; flex: none; box-shadow: inset 0 0 0 1.5px rgba(255,249,240,.35); }
+.arrived-ico .icon{ width: 21px; height: 21px; }
+.arrived-ico b{ font-family: var(--font-serif); font-size: 16px; font-weight: 700; line-height: 1; }
 .arrived-txt{ min-width: 0; flex: 1; }
 .arrived-txt b{ display:block; font-family: var(--font-serif); font-size: 16.5px; letter-spacing: .01em; }
 .arrived-txt small{ display:block; font-size: 12px; opacity: .84; margin-top: 3px; }
@@ -240,6 +241,46 @@ h1, h2, h3, p { margin-top: 0; }
 .mini-btn .icon{ width: 13px; height: 13px; }
 
 .home-quote{ text-align:center; font-family: var(--font-serif); font-size: 12.5px; color: var(--brown-lt); line-height: 1.75; margin: 26px 8px 0; padding-top: 18px; border-top: 1px dashed var(--line); }
+
+/* ---------- home v1.0.1 (시안 v4) ---------- */
+.brand-mark.brand-mark-img{ background: var(--paper); border: 1px solid #E2D5C3; overflow: hidden; padding: 0; }
+.brand-mark.brand-mark-img img{ width: 100%; height: 100%; object-fit: cover; display: block; }
+.home-login{ position: relative; margin: 20px 0 12px; padding: 25px 22px 13px; border-radius: 22px; background: #FBF3E6; border: 1px solid #E0D0BA; box-shadow: 0 12px 26px -14px rgba(84,60,44,.28); }
+.home-login::before{ content:''; position: absolute; inset: 9px; border: 1px dashed #D7C5AC; border-radius: 15px; pointer-events: none; }
+.hlc-seal{ position: absolute; left: 50%; top: 0; transform: translate(-50%, -50%); width: 34px; height: 34px; border-radius: 50%; background: #6B4F3B; color: #FFF6E8; font-family: var(--font-serif); font-weight: 700; font-size: 15px; line-height: 1; display: grid; place-items: center; box-shadow: inset 0 0 0 2px #6B4F3B, inset 0 0 0 3px rgba(255,246,232,.55), inset 0 -2px 4px rgba(0,0,0,.2), 0 0 0 3px #FBF3E6, 0 4px 10px rgba(84,60,44,.28); z-index: 2; }
+.hlc-body{ position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.hlc-title{ font-family: var(--font-serif); font-size: 15px; font-weight: 700; letter-spacing: -.01em; margin: 0; color: var(--ink); line-height: 1.35; }
+.hlc-sub{ font-size: 11.5px; color: var(--muted); margin: 4px 0 0; letter-spacing: -.005em; line-height: 1.45; }
+.hlc-btn{ margin-top: 12px; width: 100%; height: 46px; border-radius: 999px; border: 0; background: #241C16; color: #FFF9F0; font-size: 14.5px; font-weight: 700; letter-spacing: -.005em; display: inline-flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer; box-shadow: 0 10px 18px -10px rgba(36,28,22,.65); transition: transform .12s ease, background .15s ease, opacity .15s ease; font-family: inherit; }
+.hlc-btn:active{ transform: scale(.985); }
+.hlc-btn:disabled{ opacity: .55; cursor: default; }
+.hlc-btn svg{ width: 16px; height: 16px; fill: #FFF9F0; flex: none; margin-top: -2px; }
+.hlc-rule{ width: 82%; height: 1px; background: #E2D3BE; margin: 11px 0 7px; border: 0; }
+.hlc-note{ font-size: 10.5px; color: var(--brown-lt); margin: 0; line-height: 1.5; }
+.hlc-opt{ font-size: 10.5px; color: var(--muted); margin: 4px 0 0; line-height: 1.5; }
+.home-sec{ margin-top: 14px; }
+.home-sec .sec-head{ margin: 0 2px 8px; }
+.home-shortcuts{ display: flex; flex-direction: column; gap: 7px; }
+.home-shortcuts .shortcut{ padding: 8px 13px; border-radius: 16px; gap: 11px; }
+.home-shortcuts .shortcut-ico{ width: 34px; height: 34px; border-radius: 11px; }
+.home-shortcuts .shortcut-ico .icon{ width: 18px; height: 18px; }
+.home-shortcuts .shortcut-body b{ font-size: 14.5px; line-height: 1.3; }
+.home-shortcuts .shortcut-body small{ font-size: 11px; margin-top: 1px; line-height: 1.35; }
+.shelf{ background: var(--beige-2); border: 1px solid #E2D5C3; border-radius: 20px; padding: 14px 8px 12px; }
+.shelf-row{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; align-items: end; }
+.shelf-row > .shelf-env{ justify-self: center; }
+.shelf-item{ border: 0; background: transparent; padding: 0 2px; font-family: inherit; color: inherit; display: flex; flex-direction: column; align-items: center; cursor: pointer; text-align: center; min-width: 0; }
+.shelf-item.static{ cursor: default; }
+.shelf-item:active .shelf-env{ transform: rotate(var(--tilt, 0deg)) scale(.97); }
+.shelf-env{ position: relative; width: 84px; max-width: 100%; height: 58px; border-radius: 7px; background: linear-gradient(165deg, #FFFCF5, #F2E7D5); border: 1px solid #DCCCB5; box-shadow: 0 7px 12px -7px rgba(84,60,44,.32); transform: rotate(var(--tilt, 0deg)); margin: 6px 0 2px; transition: transform .15s ease; }
+.shelf-env::before{ content:''; position: absolute; inset: 0; border-radius: 6px 6px 0 0; clip-path: polygon(0 0, 100% 0, 50% 58%); background: linear-gradient(#FCF7EE, #EFE4D3); }
+.shelf-env::after{ content:''; position: absolute; left: 0; right: 0; bottom: 0; height: 56%; clip-path: polygon(0 100%, 50% 0, 100% 100%); background: linear-gradient(rgba(222,206,183,.55), rgba(214,196,171,.7)); border-radius: 0 0 6px 6px; }
+.shelf-env .se{ position: absolute; left: 50%; top: 56%; transform: translate(-50%, -50%); width: 23px; height: 23px; border-radius: 50%; background: var(--seal, #6B4F3B); box-shadow: inset 0 0 0 1.5px var(--seal, #6B4F3B), inset 0 0 0 2.5px rgba(255,246,232,.5), inset 0 -2px 3px rgba(0,0,0,.22), 0 2px 4px rgba(84,60,44,.35); z-index: 2; }
+.shelf-env .st{ position: absolute; right: 4px; top: 4px; width: 15px; height: 13px; border-radius: 2px; background: #FFFDF8; border: 1px solid #D8C7AE; box-shadow: inset 0 0 0 2px #FFFDF8, inset 0 0 0 3px rgba(216,199,174,.7); z-index: 2; }
+.shelf-tag{ margin-top: 10px; padding-top: 4px; border-top: 1px solid #DACBB6; width: 84%; min-width: 56px; }
+.shelf-tag b{ display: block; font-size: 10.5px; font-weight: 800; color: var(--brown-dk); letter-spacing: .01em; }
+.shelf-tag span{ display: block; font-size: 10px; color: var(--muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.shelf-empty{ text-align: center; font-size: 11.5px; color: var(--muted); margin: 10px 0 0; letter-spacing: -.005em; }
 
 /* ---------- write wizard ---------- */
 .wiz-head{ display:flex; align-items:flex-end; justify-content: space-between; }
@@ -552,6 +593,15 @@ h1, h2, h3, p { margin-top: 0; }
 .reply-box .shared-save-slot{ max-width: none; margin: 0 0 16px; }
 .shared-save-slot .btn{ width: 100%; }
 .shared-save-slot .btn.is-saved{ background: #E8EEE3; border: 1px solid #CBD8C3; color: #44553C; box-shadow: none; }
+.btn-box{ background: var(--beige-2); border: 1.5px solid var(--brown); color: var(--brown-dk); box-shadow: 0 8px 18px -12px rgba(84,60,44,.4); }
+.btn-box:hover{ background: var(--beige); }
+.letter-save-bar{ position: sticky; bottom: 0; z-index: 6; max-width: 430px; margin: 0 auto; padding: 8px 18px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(rgba(251,248,243,0), var(--bg) 42%); pointer-events: none; }
+.letter-save-bar > *{ pointer-events: auto; }
+.lsb-btn{ width: 100%; height: 50px; border-radius: 16px; border: 1.5px solid #241C16; background: #241C16; color: #FFF9F0; font-size: 15px; font-weight: 800; letter-spacing: -.01em; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; font-family: inherit; box-shadow: 0 12px 22px -12px rgba(36,28,22,.7); transition: transform .12s ease; }
+.lsb-btn:active{ transform: scale(.99); }
+.lsb-btn .icon{ width: 18px; height: 18px; }
+.lsb-btn.saved{ background: #E8EEE3; border-color: #CBD8C3; color: #44553C; box-shadow: none; }
+.cloud-photo-note{ margin-top: 6px; }
 .shared-save-note{ font-size: 11px; color: var(--muted); margin: 0; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
 .shared-open-btn{ margin-top: 26px; width: 100%; max-width: 250px; }
 .shared-foot{ text-align: center; padding-top: 16px; font-size: 11px; color: var(--brown-lt); line-height: 1.7; }
@@ -627,6 +677,26 @@ h1, h2, h3, p { margin-top: 0; }
 .cloud-meta .cm-row2 > :last-child{ text-align:right; }
 .cloud-prompt-signin{ margin-top:4px; }
 
+/* ---------- intro (앱 열기 / 잠금 해제 · 시안 v4) ---------- */
+.intro-screen{ position: fixed; inset: 0; z-index: 120; background-color: #FAF5EC; background-image: radial-gradient(circle at 50% 42%, #FFFDF9 0%, #F5EDE1 64%, #EDE2D1 100%); display: flex; overflow: hidden; transition: opacity .46s ease, transform .46s ease; }
+.intro-screen.out{ opacity: 0; transform: scale(1.018); pointer-events: none; }
+.intro-screen.fast{ transition-duration: .16s; }
+.intro-frame{ position: absolute; inset: calc(14px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom)) 12px; border: 1px dashed #D5C4AD; border-radius: 3px; pointer-events: none; }
+.intro-inner{ position: relative; width: 100%; max-width: 430px; margin: 0 auto; padding: calc(32px + env(safe-area-inset-top)) 30px calc(28px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; text-align: center; }
+.intro-eyebrow{ margin: 0; font-family: var(--font-serif); font-size: 10.5px; letter-spacing: .16em; color: var(--brown-lt); font-weight: 700; opacity: .9; }
+.intro-center{ flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; animation: introRise .55s cubic-bezier(.2,.7,.2,1) both; }
+.intro-ring{ width: 158px; height: 158px; border-radius: 50%; border: 1.5px dashed rgba(107,79,59,.22); background: rgba(255,253,249,.66); display: grid; place-items: center; box-shadow: 0 18px 42px -14px rgba(84,60,44,.18); margin-bottom: 26px; animation: introPop .6s cubic-bezier(.2,.8,.2,1) both; }
+.intro-icon{ width: 96px; height: 96px; border-radius: 24px; overflow: hidden; box-shadow: 0 12px 24px rgba(84,60,44,.18); }
+.intro-icon img{ width: 100%; height: 100%; object-fit: cover; display: block; }
+.intro-name{ font-family: var(--font-serif); font-size: 30px; font-weight: 700; color: #4A3526; letter-spacing: .06em; line-height: 1.15; }
+.intro-sub{ font-size: 12.5px; color: #8B735E; letter-spacing: .02em; margin: 9px 0 0; }
+.intro-sound{ display: flex; align-items: center; gap: 10px; margin: 24px 0 8px; color: var(--brown-lt); }
+.intro-sound i{ width: 46px; height: 1px; background: #D5C4AD; display: block; }
+.intro-note{ font-size: 13px; line-height: 1; }
+.intro-sound-txt{ font-size: 12px; color: var(--brown-lt); margin: 0; }
+.intro-skip{ margin: 0; font-size: 11.5px; color: #A6917E; letter-spacing: .02em; }
+@keyframes introRise{ from{ opacity: 0; transform: translateY(10px); } to{ opacity: 1; transform: none; } }
+@keyframes introPop{ from{ opacity: 0; transform: scale(.9); } to{ opacity: 1; transform: none; } }
 @keyframes fadeIn{ from{ opacity: 0; } to{ opacity: 1; } }
 @keyframes fadeOut{ from{ opacity: 1; } to{ opacity: 0; } }
 @keyframes sheetUp{ from{ transform: translateY(26px); opacity: .4; } to{ transform: translateY(0); opacity: 1; } }
@@ -703,6 +773,7 @@ h1, h2, h3, p { margin-top: 0; }
 <div class="overlay-root" id="overlay-root"></div>
 <div class="shared-root" id="shared-root" hidden></div>
 <div class="lock-screen" id="lock-screen" hidden></div>
+<div class="intro-screen" id="intro-screen" role="dialog" aria-label="소통 열기" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="lightbox" id="lightbox" hidden></div>
 
@@ -1144,6 +1215,15 @@ function saveState(silent) {
 const cloudUi = { ready: false, signedIn: false, uid: '', busy: false, signingIn: false, timer: null, dirty: false, suppress: false, subscribed: false, restoreSlot: 'latest', lastBackups: null, lastRestoreFrom: false };
 const APPLE_LOGO_PATH = 'M16.37 1.43c0 1.14-.49 2.19-1.15 3.04-.66.86-1.74 1.52-2.8 1.44-.13-1.09.43-2.24 1.08-3.05.68-.88 1.85-1.54 2.87-1.43zM20.5 17.02c-.53 1.22-.78 1.77-1.46 2.85-.95 1.5-2.3 3.37-3.96 3.38-1.48.01-1.86-.96-3.87-.95-2.01.01-2.43.96-3.91.95-1.67-.01-2.94-1.69-3.89-3.19-2.68-4.25-2.96-9.24-1.31-11.89 1.17-1.88 3.02-2.98 4.77-2.98 1.78 0 2.89.97 4.36.97 1.42 0 2.29-.97 4.35-.97 1.56 0 3.21.85 4.39 2.31-3.86 2.11-3.23 7.62.53 9.52z';
 function appleLogoHTML() { return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${APPLE_LOGO_PATH}"/></svg>`; }
+const APPLE_ERR_HINT = {
+  '1000': '알 수 없는 오류',
+  '1002': '잘못된 응답',
+  '1003': '처리되지 않음',
+  '1004': 'Apple 로그인 실패',
+  '1005': '상호작용 필요',
+  '1006': '제외된 자격 증명',
+  'no_token': 'Apple 토큰 없음',
+};
 function cloudApi() { const c = window.SotongCloud; return (c && c.available) ? c : null; }
 function cloudDefaults(s) {
   return Object.assign({ uid: '', autoBackup: true, lastHash: '', lastBackupAt: 0, lastCounts: null, lastError: '', lastPhotosOmitted: 0, promptSeen: false, bannerDismissed: false, needResolve: false }, (s && typeof s === 'object') ? s : {});
@@ -1165,11 +1245,35 @@ function cloudLinked() {
   const c = cloudApi(); const cs = cloudSettings();
   return !!(c && cloudUi.signedIn && cloudUi.uid && cs && cs.uid === cloudUi.uid && !cs.needResolve);
 }
-function cloudErrText(code) {
-  switch (code) {
+function cloudErrInfo(x) {
+  if (x && typeof x === 'object') {
+    return {
+      code: String(x.code || 'unknown'),
+      detail: String(x.appleCode || x.errorCode || x.firebaseCode || x.detail || ''),
+      rawCode: String(x.errorCode || ''),
+      message: String(x.message || ''),
+    };
+  }
+  return { code: String(x || 'unknown'), detail: '', rawCode: '', message: '' };
+}
+function cloudErrText(x) {
+  const e = cloudErrInfo(x);
+  const detailSuffix = () => {
+    const bits = [];
+    if (e.rawCode && e.rawCode !== 'unknown') bits.push(`코드 ${e.rawCode}`);
+    if (e.message) bits.push(e.message.length > 90 ? e.message.slice(0, 90) + '…' : e.message);
+    return bits.length ? ` (${bits.join(' · ')})` : '';
+  };
+  switch (e.code) {
     case 'cancel': return 'Apple 로그인을 취소했어요.';
     case 'offline': return '인터넷에 연결되어 있지 않아요. 연결한 뒤 다시 시도해 주세요.';
-    case 'auth': return 'Apple 로그인이 만료됐어요. 다시 로그인해 주세요.';
+    case 'apple_error': {
+      const hint = APPLE_ERR_HINT[e.detail] || '';
+      const bits = [`코드 ${e.detail || '알 수 없음'}${hint ? ' · ' + hint : ''}`];
+      if (e.message) bits.push(e.message.length > 90 ? e.message.slice(0, 90) + '…' : e.message);
+      return `Apple 로그인에 실패했어요 (${bits.join(' · ')}). 잠시 후 다시 시도해 주세요.`;
+    }
+    case 'auth': return `Apple 로그인이 만료됐어요. 다시 로그인해 주세요.${detailSuffix()}`;
     case 'differentAccount': return '처음 로그인한 Apple 계정과 달라요. 같은 Apple 계정으로 다시 시도해 주세요.';
     case 'tooBig': return '보관함이 너무 커서 클라우드 백업 용량을 넘었어요. 백업 파일로 내보내 보관해 주세요.';
     case 'noBackup': return '복원할 클라우드 백업이 없어요.';
@@ -1177,8 +1281,14 @@ function cloudErrText(code) {
     case 'unsupported': return '이 기기에서는 압축된 백업을 풀 수 없어요. iOS를 최신으로 업데이트한 뒤 다시 시도해 주세요.';
     case 'busy': return '지금 처리 중이에요. 잠시 후 다시 시도해 주세요.';
     case 'unavailable': return '이 기기에서는 Apple 로그인을 사용할 수 없어요.';
-    default: return '클라우드 연결에 실패했어요. 잠시 후 다시 시도해 주세요.';
+    default: return `클라우드 연결에 실패했어요. 잠시 후 다시 시도해 주세요.${detailSuffix()}`;
   }
+}
+function cloudRefreshHome() {
+  if (!ui.booted || ui.locked || ui.tab !== 'home') return;
+  const sr = document.getElementById('shared-root');
+  if (sr && !sr.hidden) return;
+  renderView();
 }
 function cloudRefreshSettings() { if (ui.booted && ui.tab === 'settings' && !ui.locked) renderView(); }
 function cloudRefreshArchive() { const b = document.getElementById('cloud-archive-slot'); if (b) b.innerHTML = archiveCloudBannerHTML(); }
@@ -1188,11 +1298,13 @@ function cloudCountsOf(letters) {
   return { letters: letters.length, received: received, photos: photos, omittedPhotos: 0 };
 }
 function buildCloudPayload() {
-  return { app: 'sotong', schema: 2, letters: state.letters.map(l => JSON.parse(JSON.stringify(l))), photosOmitted: { letters: 0, photos: 0 } };
+  // 샘플 편지(sample === true)는 백업·복원 어디에도 넣지 않는다.
+  const real = state.letters.filter(l => l && l.sample !== true);
+  return { app: 'sotong', schema: 2, letters: real.map(l => JSON.parse(JSON.stringify(l))), photosOmitted: { letters: 0, photos: 0 } };
 }
 function buildCloudStrippedPayload() {
   let omittedLetters = 0, omittedPhotos = 0;
-  const letters = state.letters.map(l => {
+  const letters = state.letters.filter(l => l && l.sample !== true).map(l => {
     const copy = JSON.parse(JSON.stringify(l));
     if (copy.photos && copy.photos.length) { omittedPhotos += copy.photos.length; omittedLetters++; copy.photos = []; }
     return copy;
@@ -1295,6 +1407,7 @@ function cloudOnAuthState(s) {
   }
   cloudRefreshSettings();
   cloudRefreshArchive();
+  cloudRefreshHome();
 }
 function cloudInit() {
   if (cloudUi.subscribed) return;
@@ -1314,13 +1427,14 @@ async function cloudDoSignIn() {
   const c = cloudApi();
   if (!c) { toast('iPhone 앱에서 Apple로 로그인할 수 있어요.'); return { ok: false, code: 'unavailable' }; }
   if (cloudUi.signingIn) return { ok: false, code: 'busy' };
-  cloudUi.signingIn = true; cloudRefreshSettings();
+  cloudUi.signingIn = true; cloudRefreshSettings(); cloudRefreshHome();
   let res;
-  try { res = await c.signIn(); } catch (e) { res = { ok: false, code: 'unknown' }; }
+  try { res = await c.signIn(); } catch (e) { res = { ok: false, code: 'unknown', message: String((e && e.message) || e || '') }; }
   cloudUi.signingIn = false;
   if (!res || !res.ok) {
-    if ((res && res.code) !== 'cancel') toast(cloudErrText(res && res.code), 3200);
-    cloudRefreshSettings();
+    // 실제 취소(cancel)일 때만 조용히 지난다. 코드 1000(unknown) 등 실제 오류는 코드·메시지를 토스트로 보여 준다.
+    if ((res && res.code) !== 'cancel') toast(cloudErrText(res), 4600);
+    cloudRefreshSettings(); cloudRefreshHome();
     return res || { ok: false, code: 'unknown' };
   }
   await cloudAfterSignIn(res.uid);
@@ -1343,9 +1457,10 @@ async function cloudAfterSignIn(uid) {
     cloudUi.restoreSlot = 'latest';
     openCloudRestoreSheet({ fromSignIn: true, backups: backups });
     cloudRefreshSettings();
+    cloudRefreshHome();
     return;
   }
-  if (backups && !backups.ok) { toast(cloudErrText(backups.code), 3200); cloudRefreshSettings(); return; }
+  if (backups && !backups.ok) { toast(cloudErrText(backups), 3200); cloudRefreshSettings(); return; }
   const r = await cloudBackupNow({ manual: false });
   if (r && r.ok) {
     const cnt = (r.counts && r.counts.letters != null) ? r.counts.letters : state.letters.length;
@@ -1356,6 +1471,7 @@ async function cloudAfterSignIn(uid) {
     toast('Apple 로그인은 됐어요. 첫 백업은 잠시 후 다시 시도할게요.', 3200);
   }
   cloudRefreshSettings();
+  cloudRefreshHome();
 }
 async function cloudDoSignOut() {
   const c = cloudApi(); if (!c) return;
@@ -1408,7 +1524,7 @@ function openCloudRestoreSheet(opts) {
       <div class="cloud-meta" id="cloud-restore-meta">
         <div class="cm-row2"><span>백업 시각</span><b id="cloud-restore-when">${esc(when)}</b></div>
         <div class="cm-row2"><span>백업 내용</span><span id="cloud-restore-counts">${esc(cloudMetaCountsText(meta.counts))}</span></div>
-        <div class="cm-row2"><span>이 기기 보관함</span><span id="cloud-restore-local">${localAll}통 (샘플 제외 ${localReal}통)</span></div>
+        <div class="cm-row2"><span>이 기기 보관함</span><span id="cloud-restore-local">${localAll}통</span></div>
       </div>
       <p class="hint" style="text-align:center">이 기기의 편지와 어떻게 합칠까요?</p>
       <div class="modal-actions">
@@ -1441,7 +1557,7 @@ function cloudMergeLetters(localLetters, cloudLetters) {
   const dedups = new Set(out.filter(l => l.dedupKey).map(l => l.dedupKey));
   let added = 0;
   for (const raw of cloudLetters) {
-    if (!raw || typeof raw !== 'object') continue;
+    if (!raw || typeof raw !== 'object' || raw.sample === true) continue;
     let l;
     try { l = normalizeLetter(JSON.parse(JSON.stringify(raw))); } catch (e) { continue; }
     if (ids.has(l.id)) continue;
@@ -1462,7 +1578,7 @@ function cloudReplaceLetters(localLetters, cloudLetters) {
   });
   const out = [];
   for (const raw of cloudLetters) {
-    if (!raw || typeof raw !== 'object') continue;
+    if (!raw || typeof raw !== 'object' || raw.sample === true) continue;
     let l;
     try { l = normalizeLetter(JSON.parse(JSON.stringify(raw))); } catch (e) { continue; }
     if ((!l.photos || !l.photos.length) && localPhotos.has(l.id) && localPhotos.get(l.id).length) l.photos = localPhotos.get(l.id).slice();
@@ -1484,7 +1600,8 @@ async function cloudRestoreFromSlot(slot, mode) {
   if (!r || !r.ok) { toast(cloudErrText(r && r.code), 3200); return r || { ok: false, code: 'unknown' }; }
   const p = r.payload;
   if (!p || p.app !== 'sotong' || !Array.isArray(p.letters)) { toast(cloudErrText('corrupt'), 3200); return { ok: false, code: 'corrupt' }; }
-  const cloudLetters = p.letters.filter(x => x && typeof x === 'object');
+  // 예전 버전 백업에 섞여 있던 샘플(sample === true)은 복원하지 않는다. 실제 편지는 그대로 둔다.
+  const cloudLetters = p.letters.filter(x => x && typeof x === 'object' && x.sample !== true);
   const omittedPhotos = Number((p.photosOmitted && p.photosOmitted.photos) || 0);
   if (mode === 'replace') {
     state.letters = cloudReplaceLetters(state.letters, cloudLetters);
@@ -1568,7 +1685,7 @@ async function cloudDoDelete() {
   try { r = await c.deleteAccount(); } catch (e) { r = { ok: false, code: 'unknown' }; }
   cloudUi.busy = false;
   if (!r || !r.ok) {
-    if ((r && r.code) !== 'cancel') toast(cloudErrText(r && r.code), 3400);
+    if ((r && r.code) !== 'cancel') toast(cloudErrText(r), 4000);
     cloudRefreshSettings();
     return r || { ok: false, code: 'unknown' };
   }
@@ -1626,7 +1743,8 @@ function cloudSettingsHTML() {
         <span class="badge badge-soon">iPhone 앱</span>
       </div>
     </div>
-    <p class="set-note">웹 버전은 로그인 없이 이 브라우저에만 저장돼요. 편지를 앱 삭제 후에도 간직하려면 iOS 앱에서 Apple로 로그인해 주세요.</p>`;
+    <p class="set-note">웹 버전은 로그인 없이 이 브라우저에만 저장돼요. 편지를 앱 삭제 후에도 간직하려면 iOS 앱에서 Apple로 로그인해 주세요.</p>
+    <p class="set-note cloud-photo-note">※ 클라우드 백업 시 용량이 큰 사진은 제외될 수 있어요.</p>`;
   }
   if (!cloudUi.ready) {
     return `${eyebrow}
@@ -1642,6 +1760,7 @@ function cloudSettingsHTML() {
       <div class="set-row" style="display:block" id="cloud-signin-row">
         ${cloudAppleButtonHTML('cloud-signin', cloudUi.signingIn ? 'Apple 로그인 중…' : 'Apple로 로그인', 'cloud-signin-btn')}
         <p class="hint" style="margin:8px 2px 0">쓴 편지와 받은 편지를 모두 내 Apple 계정에만 백업해요. Apple은 이메일·이름을 요청하지 않아요. 로그인하지 않아도 이 기기에 그대로 저장돼요.</p>
+        <p class="hint cloud-photo-note" style="margin:4px 2px 0">※ 클라우드 백업 시 용량이 큰 사진은 제외될 수 있어요.</p>
       </div>
     </div>
     <p class="set-note" id="cloud-note">편지 본문·메타데이터는 Firebase Firestore(서울)에 HTTPS로 전송·보관돼요. 광고·추적 없음 · 종단간 암호화(E2EE)는 아직 적용되지 않았어요.</p>`;
@@ -1659,7 +1778,8 @@ function cloudSettingsHTML() {
           <button type="button" class="set-btn" data-act="cloud-signout" id="cloud-signout-btn">로그아웃</button>
         </div>
       </div>
-    </div>`;
+    </div>
+    <p class="set-note cloud-photo-note">※ 클라우드 백업 시 용량이 큰 사진은 제외될 수 있어요.</p>`;
   }
   const when = cs.lastBackupAt ? fmtDateTime(new Date(cs.lastBackupAt).toISOString()) : '아직 백업하지 않았어요';
   const counts = cs.lastCounts || null;
@@ -1686,56 +1806,15 @@ function cloudSettingsHTML() {
         </div>
       </div>
     </div>
-    <p class="set-note" id="cloud-note">보관함(쓴 편지·받은 편지)은 바뀔 때마다 자동으로 클라우드(Firebase Firestore · 서울)에 백업돼요. 용량이 허용되면 사진도 함께 백업해요. 광고·추적 없음 · 종단간 암호화(E2EE)는 아직 적용되지 않았어요.</p>`;
+    <p class="set-note" id="cloud-note">보관함(쓴 편지·받은 편지)은 바뀔 때마다 자동으로 클라우드(Firebase Firestore · 서울)에 백업돼요. 광고·추적 없음 · 종단간 암호화(E2EE)는 아직 적용되지 않았어요.</p>
+    <p class="set-note cloud-photo-note" id="cloud-photo-note">※ 클라우드 백업 시 용량이 큰 사진은 제외될 수 있어요.</p>`;
 }
 
-/* ---------- sample letters ---------- */
-function makeSamples() {
-  const base = new Date(); base.setSeconds(0, 0);
-  const mk = (o) => normalizeLetter(Object.assign({ sample: true, photos: [] }, o));
-  const a1 = addDays(base, -1);
-  const a2 = addDays(base, -20);
-  const a3 = addDays(base, 30);
-  const a4 = addDays(base, 3);
-  const openedAt = new Date(a2.getTime()); openedAt.setHours(openedAt.getHours() + 3);
-  return [
-    mk({
-      id: 'sample-1', direction: 'from_future', recipient: '지금의 나',
-      title: '오늘의 나에게, 잘 버텨 줘서 고마워',
-      body: '지금의 나에게.\n\n한 해의 끝자락에서 이 편지를 쓰고 있어. 돌이켜 보면 올해는 유난히 조용히, 그리고 단단하게 버텨 낸 날들이었어. 누구에게도 크게 말하지 못한 마음들이 있었을 텐데, 그걸 꾹 눌러 담아 오늘까지 걸어온 너를 꼭 안아 주고 싶어.\n\n잘한 일보다 버텨 낸 일을 더 기억해 줘. 아침에 겨우 일어나 하루를 시작한 날도, 아무에게도 기대지 않고 하루를 마무리한 저녁도 다 네가 해낸 거야.\n\n내일의 너에게는 조금 덜 힘든 하루가 찾아오기를. 그리고 가끔은 아무것도 하지 않고 쉬어도 괜찮다는 걸 잊지 말아 줘.\n\n고마워. 오늘도 네 편이었고, 앞으로도 네 편일 거야.',
-      createdAt: addDays(a1, -30).toISOString(), arriveAt: a1.toISOString(),
-      lock: true, read: false, openedAt: null, paperTone: 'ivory',
-      seal: { color: '#9A6B6B', name: '더스티 로즈', word: '고마워' },
-      stamp: { mood: '평온함', weather: '맑음', note: '한 해의 끝, 창밖의 겨울 공기' },
-    }),
-    mk({
-      id: 'sample-2', direction: 'from_future', recipient: '지금의 나',
-      title: '첫눈이 오던 날의 나에게',
-      body: '첫눈이 오던 날의 나에게.\n\n창밖에 눈이 내리던 밤이 생각나. 따뜻한 차 한 잔을 손에 쥐고 한참을 멍하니 바라보던 시간. 그날의 너는 조금 지쳐 있었지만, 그래도 내일을 미워하지는 않았지.\n\n지금 돌아보면 그 조용한 저녁들이 나를 지탱해 주었어. 눈이 쌓이듯, 하루하루의 작은 마음이 차곡차곡 쌓여 지금의 내가 되었어.\n\n다시 눈이 오는 날이 오면, 그때도 오늘처럼 따뜻한 차를 한 잔 내려 놓아 줘.',
-      createdAt: addDays(a2, -14).toISOString(), arriveAt: a2.toISOString(),
-      lock: true, read: true, openedAt: openedAt.toISOString(), paperTone: 'cream',
-      seal: { color: '#5C6B52', name: '올리브 세이지', word: '힘내' },
-      stamp: { mood: '그리움', weather: '눈', note: '첫눈 오던 밤, 따뜻한 차 한 잔' },
-    }),
-    mk({
-      id: 'sample-3', direction: 'to_future', recipient: '미래의 나',
-      title: '한 달 뒤의 나에게, 지금의 다짐을 담아',
-      body: '한 달 뒤의 나에게.\n\n지금 이 편지를 쓰는 나는 조금 긴장하고, 또 조금 기대하고 있어. 한 달 뒤의 너는 어떤 하루를 보내고 있을까.\n\n거창한 목표보다, 매일 조금씩이라도 나를 돌보는 한 달이었으면 좋겠어. 밥 잘 먹고, 잠을 충분히 자고, 힘들면 쉬어 가는 것. 그 세 가지를 꼭 지켜 줘.\n\n한 달 뒤에 이 편지를 다시 읽으며, 그동안의 나를 다정하게 안아 줄 수 있기를.',
-      createdAt: new Date(base.getTime() - 3600 * 1000).toISOString(), arriveAt: a3.toISOString(),
-      lock: true, read: false, openedAt: null, paperTone: 'ivory',
-      seal: { color: '#6B4F3B', name: '브라운 클래식', word: '소통' }, stamp: null,
-    }),
-    mk({
-      id: 'sample-4', direction: 'to_other', recipient: '엄마',
-      title: '엄마에게, 새해가 오기 전에',
-      body: '엄마에게.\n\n새해가 오기 전에 꼭 하고 싶은 말이 있어서 편지를 써. 항상 밥은 먹었는지, 어디 아픈 데는 없는지 먼저 물어보는 엄마에게 늘 고맙다는 말을 제대로 못 했었어.\n\n올 한 해도 엄마가 있어서 버틸 수 있었던 날이 많았어. 내가 힘들 때 아무 말 없이 챙겨 주던 그 마음, 다 알고 있어.\n\n새해에는 엄마가 더 자주 웃을 수 있는 한 해였으면 좋겠어. 건강 꼭 챙기시고, 우리 조금 더 자주 얼굴 보고.',
-      createdAt: new Date(base.getTime() - 1800 * 1000).toISOString(), arriveAt: a4.toISOString(),
-      lock: true, read: false, openedAt: null, paperTone: 'ivory',
-      seal: { color: '#7C3E3E', name: '딥 버건디', word: '사랑해' },
-      stamp: { mood: '고마움', weather: '맑음', note: '올 한 해도 고마웠어요' },
-    }),
-  ];
-}
+/* ---------- sample letters (v1.0.1: 샘플 편지 제거) ----------
+   신규 설치자는 빈 보관함([])으로 시작하고, 예전 버전이 남긴 sample === true 편지만 안전하게 정리한다.
+   sample !== true 인 사용자 편지(직접 쓴·받은 편지)는 절대 건드리지 않는다. */
+function isSampleLetter(l) { return !!(l && l.sample === true); }
+function withoutSampleLetters(list) { return (Array.isArray(list) ? list : []).filter(l => l && !isSampleLetter(l)); }
 
 /* ============================================================
    PART 2 — shared render helpers, tabbar, home, postbox, archive
@@ -1869,28 +1948,72 @@ function renderView() {
   else v.innerHTML = settingsHTML();
 }
 
-/* ---------- HOME ---------- */
+/* ---------- HOME (v1.0.1 · 시안 v4) ---------- */
+function homeLoginCardHTML() {
+  const c = cloudApi();
+  if (!c) return '';                               // 웹 브라우저: 클라우드 없음 → 카드 숨김
+  if (cloudSignedInRaw()) return '';               // 로그인 완료 → 자동 숨김
+  const cs = cloudSettings();
+  if (!cloudUi.ready && cs && cs.uid) return '';   // 세션 복원 중 깜빡임 방지
+  return `<section class="home-login" id="home-login-card" aria-label="Apple 로그인">
+      <span class="hlc-seal" aria-hidden="true">S</span>
+      <div class="hlc-body">
+        <p class="hlc-title">오래도록 간직하고 싶은 편지라면</p>
+        <p class="hlc-sub">로그인해 두면 앱을 지워도 그대로 남아요</p>
+        <button type="button" class="hlc-btn" data-act="cloud-signin" id="home-cloud-signin"${cloudUi.signingIn ? ' disabled' : ''}>${appleLogoHTML()}<span>${cloudUi.signingIn ? 'Apple 로그인 중…' : 'Apple로 로그인'}</span></button>
+        <hr class="hlc-rule">
+        <p class="hlc-note">※ 클라우드 백업 시 용량이 큰 사진은 제외될 수 있어요.</p>
+        <p class="hlc-opt">로그인 없이 이 기기에서만 조용히 쓰셔도 돼요</p>
+      </div>
+    </section>`;
+}
+function shelfRecipientText(l) {
+  if (isReceived(l)) return `${l.sender || '보낸 분'}님에게`;
+  if (l.direction === 'to_other') return `${l.recipient || '소중한 사람'}에게`;
+  if (l.direction === 'from_future') return '지금의 나에게';
+  return '미래의 나에게';
+}
+function homeShelfHTML(upcoming) {
+  if (upcoming.length) {
+    const tilts = ['-4deg', '1.5deg', '4.5deg'];
+    const items = upcoming.slice(0, 3).map((l, i) => {
+      const dd = ddayInfo(l.arriveAt);
+      const color = (l.seal && l.seal.color) || '#6B4F3B';
+      const who = shelfRecipientText(l);
+      return `<button type="button" class="shelf-item" data-act="open-card" data-id="${esc(l.id)}" aria-label="${esc(visibleTitle(l))} · ${esc(dd.label)} · ${esc(who)}">
+          <span class="shelf-env" style="--seal:${esc(color)};--tilt:${tilts[i % 3]}"><span class="st"></span><span class="se"></span></span>
+          <span class="shelf-tag"><b>${esc(dd.label)}</b><span>${esc(who)}</span></span>
+        </button>`;
+    }).join('');
+    return `<div class="shelf" id="home-shelf"><div class="shelf-row">${items}</div></div>`;
+  }
+  const seals = [['#6B4F3B', '-4deg'], ['#7C3E3E', '1.5deg'], ['#5C6B52', '4.5deg']];
+  return `<div class="shelf" id="home-shelf" aria-label="기다리는 봉투들">
+      <div class="shelf-row" aria-hidden="true">${seals.map(([c, t]) => `<span class="shelf-env" style="--seal:${c};--tilt:${t}"><span class="st"></span><span class="se"></span></span>`).join('')}</div>
+      <p class="shelf-empty">첫 편지를 쓰면 여기에 나란히 놓여요</p>
+    </div>`;
+}
 function homeHTML() {
   const now = new Date();
   const dateLine = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일 ${DAY_KO[now.getDay()]}요일`;
   const h = now.getHours();
   const part = h < 5 ? '깊은 밤' : h < 12 ? '아침' : h < 18 ? '오후' : '저녁';
   const letters = state.letters;
-  const unreadArrived = letters.filter(l => isArrived(l) && !l.read).sort((a, b) => new Date(b.arriveAt) - new Date(a.arriveAt));
-  const upcoming = letters.filter(l => !isArrived(l)).sort((a, b) => new Date(a.arriveAt) - new Date(b.arriveAt));
+  const unreadArrived = letters.filter(l => isArrived(l) && !l.read && !l.cancelled).sort((a, b) => new Date(b.arriveAt) - new Date(a.arriveAt));
+  const upcoming = letters.filter(l => !isArrived(l) && !l.cancelled).sort((a, b) => new Date(a.arriveAt) - new Date(b.arriveAt));
 
   const arrivedBanner = unreadArrived.length ? `
     <button class="arrived-banner" id="arrived-banner" data-act="open-arrived" aria-label="도착한 편지 ${unreadArrived.length}통 열어 보기">
-      <span class="arrived-ico">${icon('envelope-open')}</span>
+      <span class="arrived-ico"><b>${unreadArrived.length}</b></span>
       <span class="arrived-txt">
         <b>도착한 편지가 ${unreadArrived.length}통 있어요</b>
-        <small>${esc(unreadArrived[0].title)}</small>
+        <small>${esc(visibleTitle(unreadArrived[0]))}</small>
       </span>
       <span class="arrived-go">${icon('chev-r', 'sm')}</span>
     </button>` : '';
 
   const shortcuts = `
-    <div class="shortcut-list">
+    <div class="shortcut-list home-shortcuts">
       <button class="shortcut" data-act="quick-write" data-dir="to_future">
         <span class="shortcut-ico">${icon('send')}</span>
         <span class="shortcut-body"><b>미래의 나에게 보내기</b><small>지금의 마음을 미래의 나에게</small></span>
@@ -1908,37 +2031,32 @@ function homeHTML() {
       </button>
     </div>`;
 
-  const upcomingHTML = upcoming.length
-    ? `<div class="list-stack" id="home-upcoming">${upcoming.slice(0, 4).map(letterRowHTML).join('')}</div>`
-    : `<div class="empty">${icon('clock')}아직 다가오는 편지가 없어요.<br>미래의 나에게 첫 편지를 남겨 보세요.</div>`;
-
   return `
     <div class="brand-row">
-      <div class="brand-mark">${icon('envelope')}</div>
+      <div class="brand-mark brand-mark-img"><img src="icon-512.png" alt=""></div>
       <div>
         <div class="brand-name">소통</div>
-        <div class="brand-sub">${TAGLINE}</div>
+        <div class="brand-sub">SOTONG</div>
       </div>
       <div class="today-pill">${pad2(now.getMonth() + 1)}.${pad2(now.getDate())} ${DAY_KO[now.getDay()]}</div>
     </div>
     <section class="hero">
       <p class="hero-date">${dateLine} · ${part}</p>
-      <h1 class="hero-title">안녕하세요,<br>오늘의 마음을 남겨 보세요.</h1>
-      <p class="hero-sub">${SLOGAN}</p>
+      <h1 class="hero-title">오늘의 마음을,<br>봉투에 조용히 담아 보세요.</h1>
     </section>
+    ${homeLoginCardHTML()}
     ${arrivedBanner}
-    <section class="sec" style="margin-top: 2px">
+    <section class="sec home-sec">
       <div class="sec-head"><h2 class="sec-title">편지 보내기</h2></div>
       ${shortcuts}
     </section>
-    <section class="sec">
+    <section class="sec home-sec">
       <div class="sec-head">
-        <h2 class="sec-title">다가오는 편지</h2>
-        <button class="sec-more" data-act="go-postbox-upcoming">우체통에서 보기 ›</button>
+        <h2 class="sec-title">기다리는 봉투들</h2>
+        <button class="sec-more" data-act="go-postbox-upcoming">전체 ›</button>
       </div>
-      ${upcomingHTML}
-    </section>
-    <p class="home-quote">“오늘의 마음을 남기면 언젠가 미래의 내가 읽게 됩니다.<br>그리고 미래의 나는 오늘의 나에게 말을 건넵니다.”</p>`;
+      ${homeShelfHTML(upcoming)}
+    </section>`;
 }
 
 /* ---------- POSTBOX ---------- */
@@ -2568,15 +2686,14 @@ async function sealLetter() {
       ? { mood: draft.stamp.mood || '', weather: draft.stamp.weather || '', note: (draft.stamp.note || '').trim() } : null,
     replyTo: draft.replyTo || null, sample: false,
   });
-  const prev = state.letters.slice();
-  state.letters.push(letter);
-  if (!safeSaveWithRollback(prev)) return;
+  const saved = saveNewLetter(letter);
+  if (!saved.ok) return;
   if (letter.direction !== 'to_other') {
-    writeResult = { letter };
+    writeResult = { letter, photosDropped: !!saved.photosDropped };
     ui.writePhase = 'done';
     renderView();
     try { window.scrollTo(0, 0); } catch (e) {}
-    toast('편지가 봉인되었어요.');
+    toast(saved.photosDropped ? '저장 공간이 부족해 사진은 빼고 편지를 저장했어요.' : '편지가 봉인되었어요.', saved.photosDropped ? 3600 : 2400);
     maybePromptCloudBackup('sent');
     return;
   }
@@ -2593,11 +2710,11 @@ async function sealLetter() {
     letter.remoteId = remoteId;
     letter.cancelToken = cancelToken;
     saveState();
-    writeResult = { letter, link: remoteShareUrl(remoteId), previewLink: remotePreviewUrl(remoteId), remote: true, remoteId };
+    writeResult = { letter, link: remoteShareUrl(remoteId), previewLink: remotePreviewUrl(remoteId), remote: true, remoteId, photosDropped: !!saved.photosDropped };
     ui.writePhase = 'done';
     renderView();
     try { window.scrollTo(0, 0); } catch (e) {}
-    toast('편지가 봉인되었어요! 짧은 카톡 링크가 만들어졌어요.', 2800);
+    toast(saved.photosDropped ? '편지가 봉인되었어요! 저장 공간이 부족해 사진은 빼고 저장했어요.' : '편지가 봉인되었어요! 짧은 카톡 링크가 만들어졌어요.', saved.photosDropped ? 3600 : 2800);
   } catch (err) {
     writeResult = remoteShareErrorResult(letter, err);
     ui.writePhase = 'done';
@@ -2608,6 +2725,21 @@ async function sealLetter() {
     sealBusy = false;
     maybePromptCloudBackup('sent');
   }
+}
+/* 새 편지 저장 — localStorage 용량 초과 시 사진만 빼고 다시 저장해 편지 본문은 반드시 보존한다 */
+function saveNewLetter(letter) {
+  const prev = state.letters.slice();
+  state.letters.push(letter);
+  if (saveState(true)) return { ok: true, photosDropped: false };
+  state.letters = prev;
+  if (letter.photos && letter.photos.length) {
+    letter.photos = [];
+    state.letters.push(letter);
+    if (saveState(true)) return { ok: true, photosDropped: true };
+    state.letters = prev;
+  }
+  toast('저장 공간이 부족해 편지를 저장하지 못했어요. 사진을 정리하거나 백업 후 다시 시도해 주세요.', 3600);
+  return { ok: false, photosDropped: false };
 }
 function safeSaveWithRollback(prev) {
   if (saveState()) return true;
@@ -2689,7 +2821,8 @@ function syncBodyLock() {
   const sharedVisible = !document.getElementById('shared-root').hidden;
   const lightboxOpen = !document.getElementById('lightbox').hidden;
   const locked = ui.locked && !document.getElementById('lock-screen').hidden;
-  document.body.classList.toggle('no-scroll', hasOverlay || sharedVisible || lightboxOpen || locked);
+  const introVisible = introOpen();
+  document.body.classList.toggle('no-scroll', hasOverlay || sharedVisible || lightboxOpen || locked || introVisible);
   if (tickHandle && !document.getElementById('cd-grid') && !document.getElementById('shared-cd')) {
     clearInterval(tickHandle); tickHandle = null;
   }
@@ -2856,6 +2989,7 @@ function letterOverlayHTML(letter, mode) {
       ${sheetHTML(letter, mode)}
       ${isShared ? sharedFooterHTML(letter) : mailboxFooterHTML(letter)}
     </div>
+    ${isShared ? `<div class="letter-save-bar" id="letter-save-bar"><div data-shared-save-bar="1">${sharedSaveBarHTML(letter)}</div></div>` : ''}
   </div>`;
 }
 function markRead(letter) {
@@ -2924,12 +3058,16 @@ function getEnvAudioCtx() {
     return envAudioCtx;
   } catch (e) { return null; }
 }
-function toggleEnvSound() {
-  const next = !envSoundOn();
+function setEnvSound(next) {
   try { localStorage.setItem(ENV_SOUND_KEY, next ? 'on' : 'off'); } catch (e) {}
   $$('.env-sound-toggle').forEach(b => { b.outerHTML = envSoundToggleHTML(); });
+  return !!next;
+}
+function toggleEnvSound() {
+  const next = setEnvSound(!envSoundOn());
   if (next) playEnvSoundTick();
   toast(next ? '봉투 여는 소리를 켰어요.' : '봉투 여는 소리를 껐어요.', 1700);
+  if (ui.booted && ui.tab === 'settings') renderView();
 }
 /* tactile paper noise: bright white layer + warm pink layer, soft-limited */
 function envPaperNoise(ctx, dur) {
@@ -3016,6 +3154,27 @@ function playEnvSound() {
     envNoiseLayer(ctx, master, t0 + 0.48, 0.50, 1000, 2100, 0.9, [
       [0.085, 0.71 * jit], [0.18, 0.79 * jit], [0.30, 0.60 * jit],
       [0.38, 0.69 * jit], [0.44, 0.34 * jit], [0.50, 0.0001]
+    ]);
+  } catch (e) {}
+}
+/* 앱 열기 / 잠금 해제 인트로용 “사라락” — 부드러운 종이 넘기는 소리 (Web Audio 합성 · 설정의 종이 소리 연동) */
+function playIntroPaperSound() {
+  if (!envSoundOn()) return;
+  try {
+    const ctx = getEnvAudioCtx();
+    if (!ctx || ctx.state === 'suspended') return; // iOS 자동재생 차단 상태이면 조용히 넘어간다
+    const t0 = ctx.currentTime + 0.02;
+    const master = ctx.createGain();
+    master.gain.value = 0.82;
+    master.connect(ctx.destination);
+    const jit = 0.94 + Math.random() * 0.12;
+    /* 사— (종이가 천천히 펼쳐지듯) */
+    envNoiseLayer(ctx, master, t0, 0.34, 1700, 2600, 0.9, [
+      [0.04, 0.52 * jit], [0.10, 0.32 * jit], [0.17, 0.46 * jit], [0.26, 0.24 * jit], [0.34, 0.0001]
+    ]);
+    /* —락 (가볍게 넘어가는 마무리) */
+    envNoiseLayer(ctx, master, t0 + 0.20, 0.40, 1100, 2100, 0.9, [
+      [0.06, 0.42 * jit], [0.14, 0.26 * jit], [0.26, 0.30 * jit], [0.34, 0.12 * jit], [0.40, 0.0001]
     ]);
   } catch (e) {}
 }
@@ -3270,16 +3429,26 @@ function sharedSaveSlotHTML(l) {
   const saved = !!findStoredShared(l);
   if (saved) {
     return `<button type="button" class="btn btn-sm btn-block is-saved" id="shared-save-btn" data-act="save-shared" aria-label="이미 보관함에 저장돼 있어요" aria-pressed="true">보관함에 저장됨 ✓</button>
-      <button type="button" class="btn btn-ghost btn-sm btn-block" id="shared-saved-go-btn" data-act="go-shared-saved">보관함 보기 ${icon('chev-r', 'sm')}</button>`;
+      <button type="button" class="btn btn-primary btn-sm btn-block" id="shared-saved-go-btn" data-act="go-shared-saved">보관함 보기 ${icon('chev-r', 'sm')}</button>`;
   }
   const locked = isLockedNow(l);
-  return `<button type="button" class="btn ${locked ? 'btn-primary' : 'btn-secondary'} btn-block" id="shared-save-btn" data-act="save-shared">${icon('archive')} ${locked ? '내 우체통에 담기' : '내 보관함에 저장'}</button>
+  return `<button type="button" class="btn ${locked ? 'btn-primary' : 'btn-box'} btn-block" id="shared-save-btn" data-act="save-shared">${icon('archive')} ${locked ? '내 우체통에 담기' : '내 보관함에 저장'}</button>
     <p class="shared-save-note">${locked ? '지금 담아 두면 도착할 때 우체통에서 열어 볼 수 있어요.' : '이 기기 보관함에 남겨 두고 언제든 다시 읽어요.'}</p>`;
+}
+/* 편지 열람 화면 하단에 항상 보이는(스크롤해도 따라오는) 보관함 담기 버튼 */
+function sharedSaveBarHTML(l) {
+  if (!l) return '';
+  const saved = !!findStoredShared(l);
+  if (saved) return `<button type="button" class="lsb-btn saved" data-act="go-shared-saved" id="shared-save-bar-btn" aria-label="보관함에 저장됨 · 보관함 보기">보관함에 저장됨 ✓ · 보관함 보기</button>`;
+  const locked = isLockedNow(l);
+  return `<button type="button" class="lsb-btn" data-act="save-shared" id="shared-save-bar-btn">${icon('archive', 'sm')} ${locked ? '내 우체통에 담기' : '내 보관함에 넣기'}</button>`;
 }
 function refreshSharedSaveSlots() {
   if (!sharedLetter || sharedLetter.cancelled) return;
   const html = sharedSaveSlotHTML(sharedLetter);
   $$('[data-shared-save-slot]').forEach(slot => { slot.innerHTML = html; });
+  const barHtml = sharedSaveBarHTML(sharedLetter);
+  $$('[data-shared-save-bar]').forEach(bar => { bar.innerHTML = barHtml; });
 }
 function buildReceivedLetter(l) {
   const arrived = isArrived(l);
@@ -3908,15 +4077,68 @@ async function handleLockKey(key) {
       setTimeout(() => {
         if (!ui.locked) { el.hidden = true; el.classList.remove('fire-out'); el.innerHTML = ''; }
         syncBodyLock();
+        if (!ui.locked) showIntro({ duration: 1000 }); // 잠금 해제 인트로
       }, 200);
       renderTabbar();
       renderView();
-      document.body.classList.remove('no-scroll');
     } else {
       lockBuf = '';
       updateLockDots('암호가 맞지 않아요. 다시 입력해 주세요.', true);
     }
   }
+}
+
+/* ---------- intro (앱 열기 / 잠금 해제 · 시안 v4) ---------- */
+let introTimer = null;
+let introHideTimer = null;
+function introOpen() {
+  const el = document.getElementById('intro-screen');
+  return !!(el && !el.hidden);
+}
+function introHTML() {
+  const soundOn = envSoundOn();
+  return `<div class="intro-frame" aria-hidden="true"></div>
+    <div class="intro-inner">
+      <p class="intro-eyebrow">SOTONG · 미래로 보내는 편지</p>
+      <div class="intro-center">
+        <div class="intro-ring"><div class="intro-icon"><img src="icon-512.png" alt=""></div></div>
+        <div class="intro-name">소통</div>
+        <p class="intro-sub">오늘의 마음이, 미래의 너와 나에게</p>
+        ${soundOn
+          ? `<div class="intro-sound" aria-hidden="true"><i></i><span class="intro-note">♪</span><i></i></div><p class="intro-sound-txt">사라락 — 종이 소리와 함께 열려요</p>`
+          : `<p class="intro-sound-txt" style="margin-top:24px">종이 소리를 끄고 조용히 열려요</p>`}
+      </div>
+      <p class="intro-skip">탭하면 바로 시작</p>
+    </div>`;
+}
+function showIntro(opts = {}) {
+  const el = document.getElementById('intro-screen');
+  if (!el) return;
+  const sr = document.getElementById('shared-root');
+  if (sr && !sr.hidden) return; // 공유 링크(#l=/#open=)로 바로 들어온 화면은 인트로를 건너뛴다
+  clearTimeout(introTimer); clearTimeout(introHideTimer);
+  el.innerHTML = introHTML();
+  el.hidden = false;
+  el.classList.remove('out', 'fast');
+  void el.offsetWidth;
+  document.body.classList.add('no-scroll');
+  playIntroPaperSound();
+  const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const ms = opts.duration != null ? opts.duration : 1050;
+  introTimer = setTimeout(() => hideIntro(false), reduced ? 260 : ms);
+}
+function hideIntro(fast) {
+  const el = document.getElementById('intro-screen');
+  if (!el || el.hidden) return;
+  clearTimeout(introTimer); clearTimeout(introHideTimer);
+  if (fast) el.classList.add('fast');
+  el.classList.add('out');
+  introHideTimer = setTimeout(() => {
+    el.hidden = true;
+    el.innerHTML = '';
+    el.classList.remove('out', 'fast');
+    syncBodyLock();
+  }, fast ? 170 : 470);
 }
 
 /* ---------- backup & restore ---------- */
@@ -4022,18 +4244,6 @@ function applyImport(mode) {
   }
 }
 
-async function askResetSamples() {
-  const ok = await showConfirm({
-    title: '샘플 편지를 초기화할까요?',
-    text: '기존 샘플 편지를 지우고 처음의 샘플 4통으로 되돌려요.<br>내가 직접 쓴 편지는 그대로 남아요.',
-    confirmLabel: '초기화', cancelLabel: '취소', iconName: 'feather',
-  });
-  if (!ok) return;
-  state.letters = state.letters.filter(l => !l.sample).concat(makeSamples());
-  saveState();
-  renderView();
-  toast('샘플 편지를 처음 상태로 되돌렸어요.');
-}
 async function askClearAll() {
   const ok = await showConfirm({
     title: '모든 편지를 삭제할까요?',
@@ -4071,6 +4281,16 @@ function settingsHTML() {
       </div>
     </div>
     <p class="set-note">암호는 이 기기에만 저장되며, 솔트를 붙여 SHA-256 해시로 보관해요. 암호를 잊으면 편지를 열 수 없으니 백업도 함께 챙겨 주세요.</p>
+
+    <p class="eyebrow" style="margin:20px 2px 0">소리</p>
+    <div class="set-group" id="set-sound-group">
+      <div class="set-row">
+        <div class="set-ico">${icon(envSoundOn() ? 'sound-on' : 'sound-off')}</div>
+        <div class="set-txt"><b>종이 소리 (사라락)</b><small>${envSoundOn() ? '켜짐 · 앱을 열 때와 봉투를 열 때 종이 소리가 나요.' : '꺼짐 · 아무 소리 없이 조용히 열려요.'}</small></div>
+        <label class="switch"><input type="checkbox" id="set-env-sound-toggle" ${envSoundOn() ? 'checked' : ''} aria-label="종이 소리"><span class="track"></span></label>
+      </div>
+    </div>
+    <p class="set-note">앱 열기 인트로와 봉투를 열 때 나는 사라락 종이 소리를 켜고 끌 수 있어요.</p>
 
     <p class="eyebrow" style="margin:20px 2px 0">알림</p>
     <div class="set-group" id="set-notify-group">
@@ -4137,17 +4357,12 @@ function settingsHTML() {
       <div class="info-row"><span>한 줄 소개</span><span>${TAGLINE}</span></div>
       <div class="info-row"><span>개발</span><span>안나</span></div>
       <div class="info-row"><span>문의</span><span>jellyfish202526@gmail.com</span></div>
-      <div class="info-row"><span>버전</span><span>v1.0 (프로토타입)</span></div>
+      <div class="info-row"><span>버전</span><span>v1.0.1</span></div>
     </div>
     <p class="set-note">내 편지는 기본으로 이 기기(localStorage)에 저장돼요. iPhone 앱에서 Apple로 로그인하면 보관함이 클라우드(Firebase Firestore · 서울)에도 자동 백업돼요. 카카오톡으로 보내는 예약 편지는 짧은 링크(#l=…)로 Firestore에 저장되어, 받는 사람은 로그인 없이 어떤 기기에서든 같은 편지를 열어 볼 수 있어요. 링크로 받은 편지는 ‘내 보관함에 저장’을 누르면 이 기기 보관함에도 함께 담겨요.</p>
 
-    <p class="eyebrow" style="margin:20px 2px 0">샘플 데이터</p>
-    <div class="set-group" id="set-sample-group">
-      <div class="set-row">
-        <div class="set-ico">${icon('feather')}</div>
-        <div class="set-txt"><b>샘플 편지 초기화</b><small>샘플 4통을 처음 상태로 되돌려요. 내가 쓴 편지는 그대로 남아요.</small></div>
-        <div class="set-actions"><button type="button" class="set-btn" data-act="ask-reset-samples" id="reset-samples-btn">초기화</button></div>
-      </div>
+    <p class="eyebrow" style="margin:20px 2px 0">데이터 관리</p>
+    <div class="set-group" id="set-data-group">
       <div class="set-row">
         <div class="set-ico">${icon('trash')}</div>
         <div class="set-txt"><b>모든 편지 삭제</b><small>저장된 편지와 사진을 모두 지워요. 되돌릴 수 없어요.</small></div>
@@ -4159,7 +4374,7 @@ function settingsHTML() {
       <div class="af-name">소통 · SOTONG</div>
       <div>${TAGLINE}</div>
       <div>TIME LETTER · LETTERS THROUGH TIME</div>
-      <div style="margin-top:6px">© 안나 · v1.0 프로토타입</div>
+      <div style="margin-top:6px">© 안나 · v1.0.1</div>
     </div>`;
 }
 
@@ -4241,7 +4456,6 @@ function onClickDelegated(e) {
     case 'pick-import': { const f = document.getElementById('import-backup-input'); if (f) f.click(); break; }
     case 'import-merge': applyImport('merge'); break;
     case 'import-replace': applyImport('replace'); break;
-    case 'ask-reset-samples': askResetSamples(); break;
     case 'ask-clear-all': askClearAll(); break;
     case 'cloud-signin': cloudDoSignIn(); break;
     case 'cloud-signout': cloudDoSignOut(); break;
@@ -4282,6 +4496,13 @@ function onChangeDelegated(e) {
   if (t.id === 'w-arrive-time') { applyArriveInput('time'); return; }
   if (t.id === 'w-lock') { draft.lock = !!t.checked; return; }
   if (t.id === 'w-note') { refreshStampSlot(); return; }
+  if (t.id === 'set-env-sound-toggle') {
+    const on = setEnvSound(!!t.checked);
+    if (on) playEnvSoundTick();
+    toast(on ? '종이 소리를 켰어요.' : '종이 소리를 껐어요.', 1700);
+    renderView();
+    return;
+  }
   if (t.id === 'notify-toggle') {
     state.settings.notify.enabled = !!t.checked;
     saveState();
@@ -4307,6 +4528,7 @@ function onChangeDelegated(e) {
   }
 }
 function onKeyDown(e) {
+  if (introOpen() && (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); hideIntro(true); return; }
   if (e.key === 'Escape') {
     const lb = document.getElementById('lightbox');
     if (!lb.hidden) { closeLightbox(); return; }
@@ -4329,12 +4551,15 @@ function onKeyDown(e) {
 }
 function onHashChange() {
   const h = location.hash || '';
+  if (h.startsWith('#open=') || h.startsWith('#l=')) hideIntro(true);
   if (h.startsWith('#open=')) handleSharedHash(h.slice(6));
   else if (h.startsWith('#l=')) handleRemoteSharedHash(h.slice(3));
 }
 
 function bindGlobalEvents() {
   document.addEventListener('click', onClickDelegated);
+  const introEl = document.getElementById('intro-screen');
+  if (introEl) introEl.addEventListener('click', () => { if (introOpen()) hideIntro(true); });
   document.addEventListener('input', onInputDelegated);
   document.addEventListener('change', onChangeDelegated);
   document.addEventListener('keydown', onKeyDown);
@@ -4372,23 +4597,31 @@ function startMainApp() {
 }
 function boot() {
   state = loadState();
-  if (!state) {
-    state = normalizeState({ letters: makeSamples(), settings: {} });
-    saveState();
-  }
+  const firstRun = !state;
+  // v1.0.1: 샘플 편지 없이 빈 보관함([])으로 시작한다.
+  if (!state) state = normalizeState({ letters: [], settings: {} });
+  // 예전 버전이 남긴 샘플(sample === true)만 안전하게 정리. 사용자 편지(sample !== true)는 절대 지우지 않는다.
+  const beforeCount = state.letters.length;
+  state.letters = withoutSampleLetters(state.letters);
+  const samplesRemoved = beforeCount - state.letters.length;
+  if (firstRun || samplesRemoved > 0) saveState(true);
   resetDraft();
   bindGlobalEvents();
   cloudInit();
   const hash = location.hash || '';
   if (hash.startsWith('#open=')) {
+    hideIntro(true);
     handleSharedHash(hash.slice(6));
     return;
   }
   if (hash.startsWith('#l=')) {
+    hideIntro(true);
     handleRemoteSharedHash(hash.slice(3));
     return;
   }
   startMainApp();
+  if (state.settings.pin) hideIntro(true); // 잠금 화면을 먼저 보여 주고, 잠금을 풀면 인트로가 열린다
+  else showIntro({ duration: 1050 });
 }
 
 /* ---------- test/debug hook (read-only helpers) ---------- */

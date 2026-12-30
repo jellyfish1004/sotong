@@ -3,7 +3,7 @@
 > 저장소 `jellyfish1004/sotong` 에서는 **`ios-wrapper/`** 폴더로 들어갑니다. (이 키트의 `ios-launch/ios-wrapper/` 를 그대로 복사)
 > 웹 앱(저장소 루트의 `index.html`)은 **한 줄도 수정하지 않습니다.** 웹 파일을 `www/` 로 복사해 앱 안에 **로컬 번들**로 넣고, iOS 전용 다듬기만 별도 스크립트(`sotong-native.js`)로 얹습니다.
 
-- **Bundle ID**: `com.anna.sotong` · **앱 표시 이름**: `소통` · **버전**: 1.0.0 (빌드 번호는 CI 실행 번호)
+- **Bundle ID**: `com.anna.sotong` · **앱 표시 이름**: `소통` · **버전**: 1.0.1 (빌드 번호는 CI 실행 번호)
 - **최소 iOS**: 16.0 (Capacitor 9 기본) · **iPhone 전용 · 세로 화면** · **라이트(아이보리) 고정**
 - **의존성**: `@capacitor/core` / `ios` / `cli` `^9.2.1` · `@capacitor/haptics` `^9.0.0` · `@capacitor/share` `^9.0.3` · `@capacitor/status-bar` `^9.0.3` (모두 SPM, CocoaPods 불필요)
 
@@ -28,7 +28,7 @@ ios-wrapper/
 │   ├── icon-512.png · apple-touch-icon.png
 │   └── privacy.html · support.html
 └── ios/App/                           ← `npx cap add ios` 가 만든 Xcode 프로젝트 (patch-ios 적용 상태로 포함)
-    ├── App.xcodeproj/project.pbxproj  com.anna.sotong · MARKETING_VERSION 1.0.0 · TARGETED_DEVICE_FAMILY 1
+    ├── App.xcodeproj/project.pbxproj  com.anna.sotong · MARKETING_VERSION 1.0.1 · TARGETED_DEVICE_FAMILY 1
     ├── App/Info.plist                 사진·카메라 문구 · 수출규정 예외 · Light 고정 · Portrait
     ├── App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png   ← assets/appicon-1024.png
     ├── App/Assets.xcassets/Splash.imageset/…                       ← assets/splash-2732x2732.png
@@ -63,7 +63,7 @@ npx cap sync ios               # www → ios/App/App/public, 플러그인 → Pa
 | 카카오 공유 | (웹 로직 유지) | 「카카오톡으로 보내기」는 웹의 Kakao JS SDK 를 그대로 사용. 앱 전환이 막히면 웹 로직이 링크 복사 + 안내 토스트로 대체하고, 사용자는 「기기로 공유하기」로 같은 링크를 보낼 수 있음 |
 
 `Info.plist` 패치(`patch-ios.mjs`): `CFBundleDisplayName=소통`, Portrait only, `NSPhotoLibraryUsageDescription`("편지에 첨부할 사진을 고르기 위해 사진 보관함을 사용해요."), `NSCameraUsageDescription`("편지에 넣을 사진을 그 자리에서 찍을 때 카메라를 사용해요."), `ITSAppUsesNonExemptEncryption=false`, `UIUserInterfaceStyle=Light`.
-`project.pbxproj`: `PRODUCT_BUNDLE_IDENTIFIER=com.anna.sotong`(cap add 가 설정), `TARGETED_DEVICE_FAMILY=1`, `MARKETING_VERSION=1.0.0`.
+`project.pbxproj`: `PRODUCT_BUNDLE_IDENTIFIER=com.anna.sotong`(cap add 가 설정), `TARGETED_DEVICE_FAMILY=1`, `MARKETING_VERSION=1.0.1`.
 
 ## 4. 알려진 특성 (WKWebView)
 
@@ -76,7 +76,7 @@ npx cap sync ios               # www → ios/App/App/public, 플러그인 → Pa
 ## 5. 업데이트 · 버전 올리기
 
 - **웹 화면만 바뀐 경우**: Actions → *iOS App Store Build* 를 다시 실행하면 `sync-www.mjs` 가 저장소 루트의 최신 `index.html` 을 `www/` 에 다시 담습니다. (별도 커밋 불필요)
-- **버전**: `.github/workflows/ios-build.yml` 의 `MARKETING_VERSION: "1.0.0"` 값 변경(+ App Store Connect 에서 같은 번호로 새 버전).
+- **버전**: `.github/workflows/ios-build.yml` 의 `MARKETING_VERSION: "1.0.1"` 값 변경(+ App Store Connect 에서 같은 번호로 새 버전).
 - **네이티브 설정 변경**(capacitor.config.json · 플러그인 · Info.plist): `patch-ios.mjs` 또는 config 를 고치고 다시 빌드.
 - `cap add ios` 를 다시 하고 싶다면(초기화) `ios/App` 를 지우고 `npx cap add ios` → `node scripts/patch-ios.mjs` → `npx cap sync ios`.
 

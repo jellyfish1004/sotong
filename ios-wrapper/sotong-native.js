@@ -153,5 +153,5 @@
   document.addEventListener('click', onCaptureClick, true);
 
   /* ---------- 6) 디버그용 표시 (앱 정보 → 버전 옆에 쓸 수 있게) ---------- */
-  try { window.__sotongNative = { version: '1.0.0', plugins: Object.keys(P) }; } catch (e) {}
+  try { window.__sotongNative = { version: '1.0.1', plugins: Object.keys(P) }; } catch (e) {}
 })();

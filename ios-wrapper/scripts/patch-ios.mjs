@@ -12,7 +12,7 @@
  *   3) Splash.imageset/splash-2732x2732*.png ← assets/splash-2732x2732.png
  *   4) App.xcodeproj/project.pbxproj
  *      - TARGETED_DEVICE_FAMILY = 1 (iPhone 전용 — iPad 스크린샷·레이아웃 요구 제거)
- *      - MARKETING_VERSION = 1.0.0
+ *      - MARKETING_VERSION = 1.0.1
  *      - CODE_SIGN_ENTITLEMENTS = App/App.entitlements (Debug/Release 2곳) + SystemCapabilities(SignInWithApple)
  *   5) App/App.entitlements — Sign in with Apple 자격 증명
  *      - com.apple.developer.applesignin = [Default]
@@ -140,7 +140,7 @@ function addEntitlementSettings(pbxIn) {
 let pbx = fs.readFileSync(PBX, 'utf8');
 let nextPbx = pbx
   .replace(/TARGETED_DEVICE_FAMILY = "1,2";/g, 'TARGETED_DEVICE_FAMILY = 1;')
-  .replace(/MARKETING_VERSION = 1\.0;/g, 'MARKETING_VERSION = 1.0.0;');
+  .replace(/MARKETING_VERSION = [0-9]+(?:\.[0-9]+)*;/g, 'MARKETING_VERSION = 1.0.1;');
 nextPbx = addEntitlementSettings(nextPbx);
 if (nextPbx !== pbx) { fs.writeFileSync(PBX, nextPbx, 'utf8'); changed.push('project.pbxproj'); }
 
@@ -166,12 +166,12 @@ if (fs.existsSync(APPLE_PLUGIN_SWIFT)) {
     sw = sw.replace('"authorizationCode": String(data: appleIDCredential.authorizationCode!, encoding: .utf8)', '"authorizationCode": authorizationCode');
     sw = sw.replace(
       '        call.reject(error.localizedDescription)',
-      '        // SOTONG_PATCHED — distinguish user cancel so JS can ignore it silently\n' +
+      '        // SOTONG_PATCHED — distinguish user cancel, and keep domain/code for real errors\n' +
       '        let ns = error as NSError\n' +
       '        if ns.domain == ASAuthorizationError.errorDomain && ns.code == ASAuthorizationError.canceled.rawValue {\n' +
       '            call.reject("canceled", "canceled")\n' +
       '        } else {\n' +
-      '            call.reject(error.localizedDescription)\n' +
+      '            call.reject("\\(ns.domain):\\(ns.code) \\(ns.localizedDescription)", "apple-\\(ns.code)")\n' +
       '        }'
     );
     if (sw !== before) {

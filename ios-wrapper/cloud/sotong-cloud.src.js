@@ -30,7 +30,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: '976404992484',
   appId: '1:976404992484:web:3f09680ee523add6dc37f1'
 };
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.1';
 const APPLE_CLIENT_ID = 'com.anna.sotong';
 const APPLE_SCOPES = ''; // 이메일·이름은 요청하지 않음(Apple → Firebase 사용자 ID 만 사용)
 
@@ -215,12 +215,14 @@ const B64_MAX_CHARS = 700000;        // encoding:'gzip+base64' 일 때 payload �
   function mapAuthError(e) {
     var c = String((e && e.code) || '');
     var m = String((e && e.message) || '');
-    if (c === 'auth/network-request-failed' || /network/i.test(m)) return { ok: false, code: 'offline' };
-    if (c === 'auth/canceled-popup-closed' || /cancel/i.test(m)) return { ok: false, code: 'cancel' };
-    if (c === 'auth/requires-recent-login' || c === 'auth/invalid-credential' || c === 'auth/user-token-expired') {
-      return { ok: false, code: 'auth', message: m };
+    if (c === 'auth/network-request-failed' || /network/i.test(m)) return { ok: false, code: 'offline', firebaseCode: c, message: m };
+    if (c === 'auth/canceled-popup-closed') return { ok: false, code: 'cancel' };
+    if (c === 'auth/requires-recent-login' || c === 'auth/invalid-credential' || c === 'auth/user-token-expired' ||
+        c === 'auth/account-exists-with-different-credential' || c === 'auth/operation-not-allowed' ||
+        c === 'auth/invalid-oauth-client-id' || c === 'auth/invalid-oauth-provider' || c === 'auth/missing-or-invalid-nonce') {
+      return { ok: false, code: 'auth', firebaseCode: c, message: m };
     }
-    return { ok: false, code: 'unknown', message: m };
+    return { ok: false, code: 'unknown', firebaseCode: c, message: m };
   }
   async function signIn() {
     var P = (window.Capacitor && window.Capacitor.Plugins) || {};
@@ -241,13 +243,19 @@ const B64_MAX_CHARS = 700000;        // encoding:'gzip+base64' 일 때 payload �
           nonce: hashed
         });
       } catch (e) {
-        var ec = String((e && e.code) || '');
+        var ec = (e && e.code != null) ? String(e.code) : '';
         var em = String((e && e.message) || '');
-        if (ec === 'canceled' || ec === 'cancel' || /cancel/i.test(em) || /1000/.test(em)) return { ok: false, code: 'cancel' };
-        return { ok: false, code: 'unknown', message: em };
+        // 사용자가 실제로 취소한 경우만 조용히 무시한다.
+        // ASAuthorizationError.canceled = 1001 · Swift 패치에서는 code 'canceled'
+        // ASAuthorizationError.unknown = 1000 등 나머지 오류는 실제 코드·메시지를 그대로 돌려준다.
+        if (ec === 'canceled' || ec === 'cancel' || ec === '1001') return { ok: false, code: 'cancel' };
+        var appleCode = '';
+        var am = ec.match(/^apple-(\d+)$/) || ec.match(/^(100\d)$/) || em.match(/AuthorizationError[^0-9]{0,40}(\d{4})/i) || em.match(/\berror\s+(100\d)\b/i);
+        if (am) appleCode = am[1];
+        return { ok: false, code: 'apple_error', errorCode: ec || 'unknown', appleCode: appleCode, message: em };
       }
       var idTokenStr = res && res.response && res.response.identityToken;
-      if (!idTokenStr) return { ok: false, code: 'unknown' };
+      if (!idTokenStr) return { ok: false, code: 'apple_error', errorCode: 'no_token', appleCode: '', message: 'Apple에서 identityToken을 받지 못했어요.' };
       var provider = new OAuthProvider('apple.com');
       var cred = provider.credential({ idToken: idTokenStr, rawNonce: rawNonce });
       var uc = await signInWithCredential(auth, cred);
