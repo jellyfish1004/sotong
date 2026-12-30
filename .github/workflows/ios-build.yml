@@ -181,7 +181,7 @@ jobs:
             #  등록된 기기가 0대인 새 Apple Developer 계정에서는
             #  "No profiles for ... were found" / "Your team has no devices" 로 실패한다.
             #  CODE_SIGN_IDENTITY=Apple Distribution 을 직접 넘기면 자동 서명과 충돌한다.)
-            # 실제 App Store 배포 서명(Apple Distribution)은 아래 Export & upload 단계가
+            # 실제 App Store 배포 서명(Apple Distribution)은 아래 Export 단계가
             # -exportArchive + App Store Connect API 키(-allowProvisioningUpdates)로 처리한다.
             xcodebuild "${COMMON[@]}" \
               CODE_SIGNING_ALLOWED=NO \
@@ -189,11 +189,42 @@ jobs:
               archive
           fi
 
-      - name: Export & upload to App Store Connect
+      - name: Inject entitlements into unsigned archive
         run: |
           set -euo pipefail
-          DEST="upload"
-          if [ "$UPLOAD_TO_ASC" != "true" ]; then DEST="export"; fi
+          # CODE_SIGNING_ALLOWED=NO 아카이브는 ProcessProductPackaging 이 돌지 않아 entitlements 가 비어 있고,
+          # 그대로 -exportArchive 하면 profile 기본값 4개만 서명된다. → export 전에 App.entitlements 를 주입한다.
+          # (Xcode 는 exportArchive 재서명 시 아카이브 앱의 기존 서명/archived-expanded-entitlements.xcent 를 보존한다.)
+          APP_PATH="$ARCHIVE_PATH/Products/Applications/App.app"
+          ENT_FILE="ios/App/App/App.entitlements"
+          echo "── Injecting entitlements into unsigned archive ($ENT_FILE) ──"
+          cat "$ENT_FILE"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "::error::아카이브에서 App.app 을 찾지 못했습니다: $APP_PATH"
+            ls -la "$ARCHIVE_PATH/Products/Applications" || true
+            exit 1
+          fi
+          # exportArchive 가 읽는 확장 entitlements 파일 배치
+          cp "$ENT_FILE" "$APP_PATH/archived-expanded-entitlements.xcent"
+          # 중첩 프레임워크가 무서명 상태로 있으면 안쪽부터 ad-hoc 서명
+          if [ -d "$APP_PATH/Frameworks" ]; then
+            find "$APP_PATH/Frameworks" -maxdepth 1 -name '*.framework' -print0 | while IFS= read -r -d '' fw; do
+              echo "ad-hoc sign nested framework: $fw"
+              codesign --force --sign - "$fw" || true
+            done
+          fi
+          codesign --force --sign - --generate-entitlement-der --entitlements "$ENT_FILE" "$APP_PATH"
+          echo "── Archive app entitlements after injection ──"
+          codesign -d --entitlements :- "$APP_PATH" || true
+          if ! codesign -d --entitlements :- "$APP_PATH" 2>/dev/null | grep -q 'com.apple.developer.applesignin'; then
+            echo "::error::아카이브 앱에 entitlement 주입 후에도 com.apple.developer.applesignin 이 보이지 않습니다."
+            exit 1
+          fi
+          echo "✓ 아카이브 앱에 com.apple.developer.applesignin entitlement 주입 완료"
+
+      - name: Export signed .ipa (verification export before upload)
+        run: |
+          set -euo pipefail
           SIGNING_STYLE="automatic"
           if [ "$SIGN_MODE" = "manual" ]; then SIGNING_STYLE="manual"; fi
 
@@ -204,7 +235,7 @@ jobs:
           <plist version="1.0">
           <dict>
             <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>${DEST}</string>
+            <key>destination</key><string>export</string>
             <key>teamID</key><string>${APPLE_TEAM_ID}</string>
             <key>signingStyle</key><string>${SIGNING_STYLE}</string>
             <key>uploadSymbols</key><true/>
@@ -228,9 +259,6 @@ jobs:
 
           echo "── 내보낸 파일 ──"
           ls -la "$EXPORT_PATH" || true
-          if [ "$DEST" = "upload" ]; then
-            echo "App Store Connect 업로드 요청 완료 · 처리(processing)에는 보통 5~30분 걸립니다."
-          fi
 
       - name: Verify Sign in with Apple entitlement in signed .ipa
         run: |
@@ -238,23 +266,8 @@ jobs:
           echo "── 서명된 앱의 entitlements 검증 (com.apple.developer.applesignin) ──"
           IPA="$(find "$EXPORT_PATH" -maxdepth 2 -name '*.ipa' 2>/dev/null | head -n 1 || true)"
           if [ -z "$IPA" ]; then
-            # destination=upload 로 내보내면 .ipa 가 남지 않는 경우가 있어, 검증용으로 한 번 더 export 한다.
-            echo "내보낸 .ipa 가 없어 검증용 export 를 실행합니다."
-            VERIFY_DIR="$RUNNER_TEMP/verify-export"
-            rm -rf "$VERIFY_DIR"
-            PLIST2="$RUNNER_TEMP/ExportOptions.verify.plist"
-            cp "$RUNNER_TEMP/ExportOptions.plist" "$PLIST2"
-            /usr/libexec/PlistBuddy -c "Set :destination export" "$PLIST2"
-            AUTH2=(-authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
-            xcodebuild -exportArchive \
-              -archivePath "$ARCHIVE_PATH" \
-              -exportOptionsPlist "$PLIST2" \
-              -exportPath "$VERIFY_DIR" \
-              -allowProvisioningUpdates "${AUTH2[@]}"
-            IPA="$(find "$VERIFY_DIR" -maxdepth 2 -name '*.ipa' 2>/dev/null | head -n 1 || true)"
-          fi
-          if [ -z "$IPA" ]; then
             echo "::error::검증할 .ipa 를 찾지 못했습니다 (export 단계 확인 필요)."
+            ls -la "$EXPORT_PATH" || true
             exit 1
           fi
           WORK="$RUNNER_TEMP/entitlements-check"
@@ -274,16 +287,39 @@ jobs:
           fi
           echo "── 서명된 앱 entitlements ──"
           cat "$ENT_OUT"
+          echo ""
           if ! grep -q 'com.apple.developer.applesignin' "$ENT_OUT"; then
             echo "::error::서명된 앱에 com.apple.developer.applesignin entitlement 가 없습니다. App ID(com.anna.sotong)의 Sign in with Apple capability · 프로비저닝 프로파일을 확인하세요."
-            echo "── provisioning profile entitlements (참고) ──"
-            PROFILE_PATH="$(find "$HOME/Library/MobileDevice/Provisioning Profiles" -name '*.mobileprovision' 2>/dev/null | head -n 1 || true)"
-            if [ -n "$PROFILE_PATH" ]; then
-              security cms -D -i "$PROFILE_PATH" 2>/dev/null | plutil -extract Entitlements xml1 -o - - 2>/dev/null || true
+            echo "── embedded.mobileprovision entitlements (참고) ──"
+            if [ -f "$APP_PATH/embedded.mobileprovision" ]; then
+              security cms -D -i "$APP_PATH/embedded.mobileprovision" 2>/dev/null | plutil -extract Entitlements xml1 -o - - 2>/dev/null || true
+            else
+              echo "embedded.mobileprovision 없음"
             fi
             exit 1
           fi
           echo "✓ com.apple.developer.applesignin entitlement 확인 완료"
+
+      - name: Upload verified build to App Store Connect
+        run: |
+          set -euo pipefail
+          if [ "$UPLOAD_TO_ASC" != "true" ]; then
+            echo "upload=false → App Store Connect 업로드 건너뜀 (검증된 .ipa 는 아티팩트로 보관)"
+            exit 0
+          fi
+          # 검증을 통과한 아카이브에서만 업로드한다 (destination=upload).
+          PLIST_UPLOAD="$RUNNER_TEMP/ExportOptions.upload.plist"
+          cp "$RUNNER_TEMP/ExportOptions.plist" "$PLIST_UPLOAD"
+          /usr/libexec/PlistBuddy -c "Set :destination upload" "$PLIST_UPLOAD"
+          AUTH=(-authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          UPLOAD_DIR="$RUNNER_TEMP/sotong-upload"
+          rm -rf "$UPLOAD_DIR"
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE_PATH" \
+            -exportOptionsPlist "$PLIST_UPLOAD" \
+            -exportPath "$UPLOAD_DIR" \
+            -allowProvisioningUpdates "${AUTH[@]}"
+          echo "✓ App Store Connect 업로드 요청 완료 · 처리(processing)에는 보통 5~30분 걸립니다."
 
       - name: Collect build artifacts (.ipa · dSYMs)
         if: always()
@@ -292,6 +328,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/artifacts"
           if [ -n "${EXPORT_PATH:-}" ] && [ -d "$EXPORT_PATH" ]; then
             cp -R "$EXPORT_PATH"/. "$RUNNER_TEMP/artifacts"/ 2>/dev/null || true
+          fi
+          if [ -f "$RUNNER_TEMP/entitlements-check/entitlements.plist" ]; then
+            cp "$RUNNER_TEMP/entitlements-check/entitlements.plist" "$RUNNER_TEMP/artifacts/signed-app-entitlements.plist" || true
           fi
           if [ -n "${ARCHIVE_PATH:-}" ] && [ -d "$ARCHIVE_PATH/dSYMs" ]; then
             (cd "$ARCHIVE_PATH" && zip -qr "$RUNNER_TEMP/artifacts/sotong-dSYMs.zip" dSYMs) || true
