@@ -779,7 +779,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, s
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="lightbox" id="lightbox" hidden></div>
 
-<!-- 종이 소리 (실제 MP3 · iOS WKWebView 에서도 들리도록 Web Audio 합성 대신 <audio> 로 재생) -->
+<!-- 종이 소리 (CC0 실제 녹음 MP3 · iOS WKWebView <audio> 로 재생 · 합성음 없음) -->
 <audio id="sfx-intro" src="assets/audio/intro-sharak.mp3" preload="auto" playsinline aria-hidden="true" style="position:absolute;width:0;height:0;opacity:0;pointer-events:none"></audio>
 <audio id="sfx-env" src="assets/audio/env-open.mp3" preload="auto" playsinline aria-hidden="true" style="position:absolute;width:0;height:0;opacity:0;pointer-events:none"></audio>
 <audio id="sfx-tick" src="assets/audio/sound-tick.mp3" preload="auto" playsinline aria-hidden="true" style="position:absolute;width:0;height:0;opacity:0;pointer-events:none"></audio>
@@ -3046,9 +3046,8 @@ function openEnvelopeOverlay(letter, opts = {}) {
   </div>`;
   document.body.classList.add('no-scroll');
 }
-/* ---------- envelope opening magic: sound (Web Audio), toggle, haptics, paper dust ---------- */
+/* ---------- envelope opening magic: sound (MP3 <audio>), toggle, haptics, paper dust ---------- */
 const ENV_SOUND_KEY = 'sotong_env_sound';
-let envAudioCtx = null;
 function envSoundOn() {
   try { return localStorage.getItem(ENV_SOUND_KEY) !== 'off'; } catch (e) { return true; }
 }
@@ -3056,16 +3055,7 @@ function envSoundToggleHTML() {
   const on = envSoundOn();
   return `<button type="button" class="env-sound-toggle${on ? '' : ' off'}" data-act="toggle-env-sound" id="env-sound-toggle" aria-pressed="${on ? 'true' : 'false'}" aria-label="봉투 여는 소리 ${on ? '끄기' : '켜기'}" title="봉투 여는 소리 ${on ? '켜짐' : '꺼짐'}">${icon(on ? 'sound-on' : 'sound-off')}</button>`;
 }
-function getEnvAudioCtx() {
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return null;
-    if (!envAudioCtx) envAudioCtx = new AC();
-    if (envAudioCtx.state === 'suspended' && envAudioCtx.resume) { try { envAudioCtx.resume(); } catch (e) {} }
-    return envAudioCtx;
-  } catch (e) { return null; }
-}
-/* ---------- 실제 MP3 종이 소리 (iOS WKWebView <audio>) · Web Audio 합성은 비상용 fallback ---------- */
+/* ---------- CC0 실제 종이 소리 MP3 (iOS WKWebView <audio>) — 합성음·fallback 없음 ---------- */
 const SFX_FILES = { intro: 'assets/audio/intro-sharak.mp3', env: 'assets/audio/env-open.mp3', tick: 'assets/audio/sound-tick.mp3' };
 const SFX_IDS = { intro: 'sfx-intro', env: 'sfx-env', tick: 'sfx-tick' };
 const sfxCache = {};
@@ -3112,16 +3102,17 @@ function unlockSfx() {
       } else settle();
     } catch (e) { try { el.muted = false; } catch (_) {} }
   });
-  try { const ctx = getEnvAudioCtx(); if (ctx && ctx.resume) ctx.resume(); } catch (e) {}
 }
-function playSfx(name, volume, fallback, onFail) {
-  /* MP3 <audio> 재생을 먼저 시도하고, 실패(재생 차단·미지원)했을 때만 Web Audio 합성으로 넘어간다.
-     반환값: <audio>.play() 를 시작했으면 true, 합성으로 넘어갔으면 false. */
+function playSfx(name, volume, onFail) {
+  /* 실제 MP3 <audio> 재생만 담당한다. 재생이 차단·실패하면 아무 소리도 내지 않고 조용히 넘어간다(합성음 없음).
+     반환값: <audio>.play() 를 시작했으면 true, 실패했으면 false. */
   let el = null;
   try { el = sfxEl(name); } catch (e) { el = null; }
   if (el && typeof el.play === 'function') {
+    let token = 0;
     try {
-      el._sfxToken = (el._sfxToken || 0) + 1;
+      token = (el._sfxToken || 0) + 1;
+      el._sfxToken = token;
       try { el.pause(); } catch (e) {}
       try { el.currentTime = 0; } catch (e) {}
       try { el.muted = false; } catch (e) {}
@@ -3129,17 +3120,14 @@ function playSfx(name, volume, fallback, onFail) {
       const p = el.play();
       if (p && typeof p.catch === 'function') {
         p.catch(() => {
-          let fbOk = false;
-          try { if (fallback) fbOk = !!fallback(); } catch (e) { fbOk = false; }
-          try { if (onFail) onFail(fbOk); } catch (e) {}
+          if (el._sfxToken !== token) return; // 그 사이 새로운 재생 시도가 있으면 무시
+          try { if (onFail) onFail(false); } catch (e) {}
         });
       }
       return true;
-    } catch (e) { /* play() 가 동기적으로 던지면 합성으로 */ }
+    } catch (e) { /* play() 가 동기적으로 실패해도 조용히 넘어간다 */ }
   }
-  let fbOk = false;
-  try { if (fallback) fbOk = !!fallback(); } catch (e) { fbOk = false; }
-  try { if (onFail) onFail(fbOk); } catch (e) {}
+  try { if (onFail) onFail(false); } catch (e) {}
   return false;
 }
 function setEnvSound(next) {
@@ -3153,135 +3141,26 @@ function toggleEnvSound() {
   toast(next ? '봉투 여는 소리를 켰어요.' : '봉투 여는 소리를 껐어요.', 1700);
   if (ui.booted && ui.tab === 'settings') renderView();
 }
-/* tactile paper noise: bright white layer + warm pink layer, soft-limited */
-function envPaperNoise(ctx, dur) {
-  const len = Math.max(1, Math.ceil(ctx.sampleRate * dur));
-  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-  const d = buf.getChannelData(0);
-  let b0 = 0, b1 = 0, b2 = 0;
-  for (let i = 0; i < len; i++) {
-    const w = Math.random() * 2 - 1;
-    b0 = 0.99765 * b0 + w * 0.0990460;
-    b1 = 0.96300 * b1 + w * 0.2965164;
-    b2 = 0.57000 * b2 + w * 1.0526913;
-    const pink = (b0 + b1 + b2 + w * 0.1848) * 0.2;
-    d[i] = Math.tanh(w * 0.50 + pink * 0.20);
-  }
-  return buf;
-}
-/* one filtered noise layer: bandpass sweep + breakpoint amplitude envelope (pts: [offsetSec, gain]) */
-function envNoiseLayer(ctx, out, start, dur, fFrom, fTo, q, pts) {
-  const src = ctx.createBufferSource();
-  src.buffer = envPaperNoise(ctx, dur + 0.02);
-  const bp = ctx.createBiquadFilter();
-  bp.type = 'bandpass';
-  bp.Q.value = q;
-  bp.frequency.setValueAtTime(fFrom, start);
-  bp.frequency.exponentialRampToValueAtTime(fTo, start + dur);
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0.0001, start);
-  pts.forEach(p => g.gain.exponentialRampToValueAtTime(p[1], start + p[0]));
-  src.connect(bp); bp.connect(g); g.connect(out);
-  src.start(start); src.stop(start + dur + 0.02);
-}
 function playEnvSoundTick() {
   /* speaker-on confirmation: tiny soft paper tick */
   if (!envSoundOn()) return false;
-  return playSfx('tick', 0.9, synthEnvSoundTick);
-}
-function synthEnvSoundTick() {
-  /* Web Audio fallback for the tick (only if the MP3 <audio> cannot play) */
-  try {
-    const ctx = getEnvAudioCtx();
-    if (!ctx || ctx.state === 'suspended') return false;
-    const t0 = ctx.currentTime + 0.01;
-    const master = ctx.createGain();
-    master.gain.value = 0.9;
-    master.connect(ctx.destination);
-    envNoiseLayer(ctx, master, t0, 0.13, 1500, 2400, 1.0, [[0.03, 0.28], [0.06, 0.14], [0.13, 0.0001]]);
-    return true;
-  } catch (e) { return false; }
+  return playSfx('tick', 0.9);
 }
 function playEnvSound() {
-  /* pure paper & wax-seal ASMR — real env-open.mp3, Web Audio synth only as fallback */
+  /* pure paper & wax-seal ASMR — real env-open.mp3 (합성음 없음) */
   if (!envSoundOn()) return false;
-  return playSfx('env', 1.0, synthEnvSound);
+  return playSfx('env', 1.0);
 }
-function synthEnvSound() {
-  /* Web Audio fallback for the envelope opening (only if the MP3 <audio> cannot play) */
-  try {
-    const ctx = getEnvAudioCtx();
-    if (!ctx || ctx.state === 'suspended') return false;
-    const t0 = ctx.currentTime + 0.005;
-    const master = ctx.createGain();
-    master.gain.value = 0.96;
-    master.connect(ctx.destination);
-    const jit = 0.94 + Math.random() * 0.12;
-
-    /* 1) ~0ms — wax-seal break (톡!): crisp 40ms snap sweep 2800→1400Hz + punchy wax pop 420→115Hz ~70ms */
-    envNoiseLayer(ctx, master, t0, 0.040, 2800, 1400, 1.8, [
-      [0.004, 1.00 * jit], [0.014, 0.45 * jit], [0.040, 0.0001]
-    ]);
-    const thump = ctx.createOscillator();
-    const thumpLp = ctx.createBiquadFilter();
-    const thumpG = ctx.createGain();
-    thump.type = 'triangle';
-    thumpLp.type = 'lowpass';
-    thumpLp.frequency.setValueAtTime(1100, t0);
-    thumpLp.Q.value = 0.7;
-    thump.frequency.setValueAtTime(420, t0);
-    thump.frequency.exponentialRampToValueAtTime(115, t0 + 0.07);
-    thumpG.gain.setValueAtTime(0.0001, t0);
-    thumpG.gain.exponentialRampToValueAtTime(0.62, t0 + 0.006);
-    thumpG.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.07);
-    thump.connect(thumpLp); thumpLp.connect(thumpG); thumpG.connect(master);
-    thump.start(t0); thump.stop(t0 + 0.08);
-
-    /* 2) 70–450ms — envelope flap opening (사각—): layered crisp paper rustle, 1400→2900Hz */
-    envNoiseLayer(ctx, master, t0 + 0.07, 0.38, 1400, 2900, 1.1, [
-      [0.045, 0.95 * jit], [0.10, 0.64 * jit], [0.17, 1.00 * jit],
-      [0.24, 0.47 * jit], [0.30, 0.92 * jit], [0.345, 0.60 * jit], [0.38, 0.0001]
-    ]);
-
-    /* 3) 480–980ms — letter card sliding out (스르륵—): softer, warmer, slower glide, 1000→2100Hz */
-    envNoiseLayer(ctx, master, t0 + 0.48, 0.50, 1000, 2100, 0.9, [
-      [0.085, 0.71 * jit], [0.18, 0.79 * jit], [0.30, 0.60 * jit],
-      [0.38, 0.69 * jit], [0.44, 0.34 * jit], [0.50, 0.0001]
-    ]);
-    return true;
-  } catch (e) { return false; }
-}
-/* 앱 열기 / 잠금 해제 인트로용 “사라락” — 실제 intro-sharak.mp3 재생 (실패 시에만 Web Audio 합성 · 설정의 종이 소리 연동) */
+/* 앱 열기 / 잠금 해제 인트로용 “사라락” — 실제 intro-sharak.mp3 재생 (실패하면 다음 사용자 제스처에서 다시 시도 · 설정의 종이 소리 연동) */
 function playIntroPaperSound() {
   if (!envSoundOn()) return false;
   if (introSoundPlayed) return true;
-  const started = playSfx('intro', 0.86, synthIntroPaperSound, (fallbackOk) => {
-    /* MP3 재생이 막혔고 합성음도 내지 못했으면, 다음 사용자 제스처에서 다시 시도한다 */
-    if (!fallbackOk) introSoundPlayed = false;
+  const started = playSfx('intro', 0.86, () => {
+    /* MP3 재생이 막혔으면 다음 사용자 제스처에서 다시 시도한다 */
+    introSoundPlayed = false;
   });
   if (started) introSoundPlayed = true;
   return started;
-}
-function synthIntroPaperSound() {
-  /* Web Audio fallback for the intro "사라락" (only if the MP3 <audio> cannot play) */
-  try {
-    const ctx = getEnvAudioCtx();
-    if (!ctx || ctx.state === 'suspended') return false; // iOS 자동재생 차단 상태이면 조용히 넘어간다
-    const t0 = ctx.currentTime + 0.02;
-    const master = ctx.createGain();
-    master.gain.value = 0.82;
-    master.connect(ctx.destination);
-    const jit = 0.94 + Math.random() * 0.12;
-    /* 사— (종이가 천천히 펼쳐지듯) */
-    envNoiseLayer(ctx, master, t0, 0.34, 1700, 2600, 0.9, [
-      [0.04, 0.52 * jit], [0.10, 0.32 * jit], [0.17, 0.46 * jit], [0.26, 0.24 * jit], [0.34, 0.0001]
-    ]);
-    /* —락 (가볍게 넘어가는 마무리) */
-    envNoiseLayer(ctx, master, t0 + 0.20, 0.40, 1100, 2100, 0.9, [
-      [0.06, 0.42 * jit], [0.14, 0.26 * jit], [0.26, 0.30 * jit], [0.34, 0.12 * jit], [0.40, 0.0001]
-    ]);
-    return true;
-  } catch (e) { return false; }
 }
 function spawnEnvelopeParticles(env) {
   if (!env) return;
@@ -4464,7 +4343,7 @@ function settingsHTML() {
       <div class="info-row"><span>한 줄 소개</span><span>${TAGLINE}</span></div>
       <div class="info-row"><span>개발</span><span>안나</span></div>
       <div class="info-row"><span>문의</span><span>jellyfish202526@gmail.com</span></div>
-      <div class="info-row"><span>버전</span><span>v1.0.3</span></div>
+      <div class="info-row"><span>버전</span><span>v1.0.4</span></div>
     </div>
     <p class="set-note">내 편지는 기본으로 이 기기(localStorage)에 저장돼요. iPhone 앱에서 Apple로 로그인하면 보관함이 클라우드(Firebase Firestore · 서울)에도 자동 백업돼요. 카카오톡으로 보내는 예약 편지는 짧은 링크(#l=…)로 Firestore에 저장되어, 받는 사람은 로그인 없이 어떤 기기에서든 같은 편지를 열어 볼 수 있어요. 링크로 받은 편지는 ‘내 보관함에 저장’을 누르면 이 기기 보관함에도 함께 담겨요.</p>
 
@@ -4481,7 +4360,7 @@ function settingsHTML() {
       <div class="af-name">소통 · SOTONG</div>
       <div>${TAGLINE}</div>
       <div>TIME LETTER · LETTERS THROUGH TIME</div>
-      <div style="margin-top:6px">© 안나 · v1.0.3</div>
+      <div style="margin-top:6px">© 안나 · v1.0.4</div>
     </div>`;
 }
 
