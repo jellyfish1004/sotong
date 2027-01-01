@@ -1,6 +1,6 @@
 {
   "name": "sotong-ios",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "description": "소통(SOTONG) - 시간을 뛰어넘는 메시지 (Capacitor iOS 포장 · 로컬 번들 + Apple 로그인 보관함 백업)",
   "author": "안나",

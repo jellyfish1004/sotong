@@ -494,6 +494,14 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, s
 .env-sound-toggle .icon{ width: 17px; height: 17px; }
 .env-sound-toggle:active{ transform: scale(.94); }
 .env-sound-toggle.off{ color: #A6968A; background: rgba(244,236,225,.72); }
+.bgm-toggle{ width: 44px; height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center; flex: none; border: 1px solid var(--line); background: var(--beige-2); color: var(--brown); cursor: pointer; transition: background .18s, color .18s, transform .18s; -webkit-tap-highlight-color: transparent; }
+.bgm-toggle .icon{ width: 19px; height: 19px; }
+.bgm-toggle:active{ transform: scale(.94); }
+.bgm-toggle.off{ color: #A6968A; background: #F4ECE1; }
+.lang-toggle{ width: 44px; height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center; flex: none; border: 1px solid var(--line); background: var(--beige-2); color: var(--brown); cursor: pointer; font-family: inherit; font-size: 12.5px; font-weight: 800; letter-spacing: .02em; transition: background .18s, color .18s, transform .18s; -webkit-tap-highlight-color: transparent; }
+.lang-toggle:active{ transform: scale(.94); }
+html[lang="en"] .cd-wrap .env-to{ max-width: 52%; }
+html[lang="en"] .cd-wrap .env-to .to-name{ font-size: 11.5px; }
 .env-particles{ position: absolute; inset: 0; z-index: 7; pointer-events: none; }
 .env-particle{ position: absolute; display: block; opacity: 0; pointer-events: none; will-change: transform, opacity; animation: envFloat var(--dur, 1800ms) cubic-bezier(.16,.6,.3,1) var(--delay, 0ms) both; }
 .env-particle.circle{ border-radius: 50%; box-shadow: 0 0 5px rgba(216,180,110,.35); }
@@ -778,6 +786,8 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, s
   <symbol id="i-heart-fill" viewBox="0 0 24 24"><path d="M12 20s-7.2-4.4-7.2-9.5A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7.2 2.5C19.2 15.6 12 20 12 20z" fill="currentColor"/></symbol>
   <symbol id="i-sound-on" viewBox="0 0 24 24"><path d="M4 9.5v5h3.2l4.3 3.4V6.1L7.2 9.5z"/><path d="M15.2 9.2a4 4 0 0 1 0 5.6"/><path d="M17.8 6.8a7.4 7.4 0 0 1 0 10.4"/></symbol>
   <symbol id="i-sound-off" viewBox="0 0 24 24"><path d="M4 9.5v5h3.2l4.3 3.4V6.1L7.2 9.5z"/><path d="M15.5 9.5l5 5"/><path d="M20.5 9.5l-5 5"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 17.6V6.4l9-2v11.2"/><ellipse cx="6.6" cy="17.8" rx="2.4" ry="2"/><ellipse cx="15.6" cy="15.8" rx="2.4" ry="2"/></symbol>
+  <symbol id="i-music-off" viewBox="0 0 24 24"><path d="M9 17.6V6.4l9-2v11.2"/><ellipse cx="6.6" cy="17.8" rx="2.4" ry="2"/><ellipse cx="15.6" cy="15.8" rx="2.4" ry="2"/><path d="M4 3.5l16 17"/></symbol>
 </svg>
 
 <!-- main app -->
@@ -835,38 +845,94 @@ const DIRECTIONS = {
   from_other: { label: '받은 편지', home: '받은 편지', desc: '링크로 받은 편지를 내 보관함에', icon: 'envelope-open', toName: '나', fromName: '보낸 분' },
 };
 const TAGLINE = '시간을 뛰어넘는 메시지 - 소통';
+const TAGLINE_EN = 'Messages Beyond Time — SOTONG';
+function tagline() { return uiLang === 'en' ? TAGLINE_EN : TAGLINE; }
 const SLOGAN = '시간이 지나도, 나에게 닿는 편지.';
 const STORE_KEY = 'sotong_v1_state';
 
+/* ============================================================
+   한/영 (KO/EN) — 언어 상태·감지·도우미
+   · 최초 실행: navigator.language 가 ko* 면 ko, 그 외에는 en.
+   · 사용자가 토글하면 localStorage 'sotong_lang' 에 영구 저장.
+   · UI 텍스트는 원문(한국어) 템플릿을 그대로 두고, en 모드에서는
+     아래 I18N_EN 사전 + 패턴으로 DOM 텍스트 노드/속성만 번역한다(디자인 100% 유지).
+   ============================================================ */
+const LANG_KEY = 'sotong_lang';
+function detectLang() {
+  try {
+    const saved = localStorage.getItem(LANG_KEY);
+    if (saved === 'ko' || saved === 'en') return saved;
+  } catch (e) {}
+  let nav = '';
+  try { nav = (navigator.languages && navigator.languages[0]) || navigator.language || 'ko'; } catch (e) { nav = 'ko'; }
+  return /^ko/i.test(String(nav)) ? 'ko' : 'en';
+}
+let uiLang = detectLang();
+function isEn() { return uiLang === 'en'; }
+function pick(ko, en) { return uiLang === 'en' ? en : ko; }
+const DAY_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAY_EN_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MON_EN_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
 /* ---------- formatting helpers ---------- */
-function fmtYMD(iso) { const d = new Date(iso); return `${d.getFullYear()}. ${pad2(d.getMonth() + 1)}. ${pad2(d.getDate())}.`; }
-function fmtYMDday(iso) { const d = new Date(iso); return `${d.getFullYear()}. ${pad2(d.getMonth() + 1)}. ${pad2(d.getDate())}. (${DAY_KO[d.getDay()]})`; }
-function fmtTime12(d) { let h = d.getHours(); const ap = h < 12 ? '오전' : '오후'; h = h % 12 || 12; return `${ap} ${h}:${pad2(d.getMinutes())}`; }
-function fmtDateTime(iso) { return `${fmtYMDday(iso)} ${fmtTime12(new Date(iso))}`; }
-function fmtDateTimeLong(iso) { const d = new Date(iso); return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 (${DAY_KO[d.getDay()]}) ${fmtTime12(d)}`; }
+function fmtYMD(iso) { const d = new Date(iso); if (isEn()) return `${MON_EN[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`; return `${d.getFullYear()}. ${pad2(d.getMonth() + 1)}. ${pad2(d.getDate())}.`; }
+function fmtYMDday(iso) { const d = new Date(iso); if (isEn()) return `${DAY_EN[d.getDay()]}, ${MON_EN[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`; return `${d.getFullYear()}. ${pad2(d.getMonth() + 1)}. ${pad2(d.getDate())}. (${DAY_KO[d.getDay()]})`; }
+function fmtTime12(d) { let h = d.getHours(); if (isEn()) { const ap = h < 12 ? 'AM' : 'PM'; h = h % 12 || 12; return `${h}:${pad2(d.getMinutes())} ${ap}`; } const ap = h < 12 ? '오전' : '오후'; h = h % 12 || 12; return `${ap} ${h}:${pad2(d.getMinutes())}`; }
+function fmtDateTime(iso) { return isEn() ? `${fmtYMDday(iso)} · ${fmtTime12(new Date(iso))}` : `${fmtYMDday(iso)} ${fmtTime12(new Date(iso))}`; }
+function fmtDateTimeLong(iso) { const d = new Date(iso); if (isEn()) return `${DAY_EN_FULL[d.getDay()]}, ${MON_EN_FULL[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()} at ${fmtTime12(d)}`; return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 (${DAY_KO[d.getDay()]}) ${fmtTime12(d)}`; }
 function fmtShortNumeric(iso) { const d = new Date(iso); return `${d.getFullYear()}.${pad2(d.getMonth() + 1)}.${pad2(d.getDate())}`; }
 function fmtFullNumeric(iso) { const d = new Date(iso); return `${fmtShortNumeric(iso)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; }
-function fmtDateOnly(iso) { const d = new Date(iso); return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`; }
-function fmtMD(iso) { const d = new Date(iso); return `${d.getMonth() + 1}. ${d.getDate()}.`; }
-function fmtMDTime(iso) { const d = new Date(iso); return `${d.getMonth() + 1}. ${d.getDate()}. (${DAY_KO[d.getDay()]}) ${fmtTime12(d)}`; }
+function fmtDateOnly(iso) { const d = new Date(iso); if (isEn()) return `${MON_EN_FULL[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`; return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`; }
+function fmtMD(iso) { const d = new Date(iso); if (isEn()) return `${MON_EN[d.getMonth()]} ${d.getDate()}`; return `${d.getMonth() + 1}. ${d.getDate()}.`; }
+function fmtMDTime(iso) { const d = new Date(iso); if (isEn()) return `${DAY_EN[d.getDay()]}, ${MON_EN[d.getMonth()]} ${d.getDate()}, ${fmtTime12(d)}`; return `${d.getMonth() + 1}. ${d.getDate()}. (${DAY_KO[d.getDay()]}) ${fmtTime12(d)}`; }
 
 function ddayInfo(arriveAt) {
   const now = new Date();
   const target = new Date(arriveAt);
-  const diff = target.getTime() - now.getTime();
-  if (diff <= 0) return { arrived: true, days: 0, label: '도착' };
-  const startNow = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const startTarget = new Date(target.getFullYear(), target.getMonth(), target.getDate()).getTime();
-  const calDays = Math.round((startTarget - startNow) / 86400000);
-  if (calDays <= 0) {
-    if (diff < 60000) return { arrived: false, days: 0, label: '잠시 후' };
-    if (diff < 3600000) return { arrived: false, days: 0, label: `${Math.ceil(diff / 60000)}분 뒤` };
-    return { arrived: false, days: 0, label: `${Math.ceil(diff / 3600000)}시간 뒤` };
+  const diff = target.getTime() - now.getTime();   // 절대 경과 시간(UTC epoch 차이) 기준 — 어느 시간대에서 봐도 같은 표기
+  if (diff <= 0) return { arrived: true, days: 0, label: pick('도착', 'Arrived') };
+  if (diff < 60000) return { arrived: false, days: 0, label: pick('잠시 후', 'Just moments') };
+  // 내림(floor) 기준: 4분 50초 → '4분 뒤', 59분 50초 → '59분 뒤'. (올림하면 60분 뒤·2시간 뒤처럼 부풀려 보였다)
+  const totalMins = Math.floor(diff / 60000);
+  if (diff < 3600000) return { arrived: false, days: 0, label: pick(`${totalMins}분 뒤`, `in ${totalMins}m`) };
+  if (diff < 86400000) {
+    const h = Math.floor(totalMins / 60);
+    const m = totalMins % 60;
+    return { arrived: false, days: 0, label: m > 0 ? pick(`${h}시간 ${m}분 뒤`, `in ${h}h ${m}m`) : pick(`${h}시간 뒤`, `in ${h}h`) };
   }
-  return { arrived: false, days: calDays, label: `D-${calDays}` };
+  const days = Math.floor(diff / 86400000);
+  return { arrived: false, days, label: `D-${days}` };
 }
 function isArrived(l) { return new Date(l.arriveAt).getTime() <= Date.now(); }
 function isLockedNow(l) { return !!l.lock && !isArrived(l); }
+
+/* ---------- live D-day label refresh ----------
+   홈 선반·우체통·보관함은 렌더할 때 ddayInfo()를 한 번만 계산하므로, 화면에 머무는 동안
+   '5분 뒤' 같은 배지가 그대로 남는다. 화면 전체를 다시 그리지 않고(포커스·스크롤·모달 유지)
+   data-dday-arrive 가 붙은 라벨의 글자만 주기적으로 갱신한다. */
+const DDAY_REFRESH_MS = 15000;
+let ddayRefreshHandle = null;
+function refreshDdayBadges() {
+  if (document.hidden) return;
+  const nodes = document.querySelectorAll('[data-dday-arrive]');
+  for (let i = 0; i < nodes.length; i++) {
+    const el = nodes[i];
+    const iso = el.getAttribute('data-dday-arrive');
+    if (!iso) continue;
+    const label = ddayInfo(iso).label;
+    if (el.textContent !== label) el.textContent = label;
+  }
+  const sum = document.getElementById('arrive-summary-txt');
+  if (sum && draft && draft.arriveAt) {
+    const html = arriveSummaryText(draft.arriveAt);
+    if (sum.__ddayHtml !== html) { sum.innerHTML = html; sum.__ddayHtml = html; }
+  }
+}
+function startDdayRefresh() {
+  if (ddayRefreshHandle) return;
+  ddayRefreshHandle = setInterval(refreshDdayBadges, DDAY_REFRESH_MS);
+}
 
 function addMonths(base, n) {
   const d = new Date(base.getTime());
@@ -893,20 +959,29 @@ function uid(prefix = 'ltr') {
 /* ---------- names ---------- */
 function isReceived(l) { return !!l && l.direction === 'from_other'; }
 function toNameOf(l) {
-  if (l.direction === 'to_other') return l.recipient || '소중한 사람';
-  if (l.direction === 'from_other') return l.recipient || '나';
-  return DIRECTIONS[l.direction].toName;
+  if (l.direction === 'to_other') return l.recipient || pick('소중한 사람', 'Someone special');
+  if (l.direction === 'from_other') return l.recipient || pick('나', 'Me');
+  if (l.direction === 'from_future') return pick('지금의 나', 'Present Me');
+  return pick('미래의 나', 'Future Me');
 }
 function fromNameOf(l) {
-  if (l.direction === 'to_other') return '안나';
-  if (l.direction === 'from_other') return l.sender || '보낸 분';
-  return DIRECTIONS[l.direction].fromName;
+  if (l.direction === 'to_other') return pick('안나', 'Anna');
+  if (l.direction === 'from_other') return l.sender || pick('보낸 분', 'Sender');
+  if (l.direction === 'from_future') return pick('미래의 나', 'Future Me');
+  return pick('지금의 나', 'Present Me');
 }
-function dirLabel(l) { return DIRECTIONS[l.direction] ? DIRECTIONS[l.direction].label : '편지'; }
+function dirLabel(l) {
+  const d = l.direction;
+  if (d === 'to_future') return pick('미래의 나에게', 'To Future Me');
+  if (d === 'from_future') return pick('미래의 내가 현재의 나에게', 'From Future Me');
+  if (d === 'to_other') return pick('다른 사람에게 예약 편지', 'Scheduled letter to someone');
+  if (d === 'from_other') return pick('받은 편지', 'Received letter');
+  return pick('편지', 'Letter');
+}
 function dirShort(l) {
-  if (l.direction === 'to_other') return `${l.recipient || '소중한 사람'}에게`;
-  if (l.direction === 'from_other') return '받은 편지';
-  return DIRECTIONS[l.direction].label;
+  if (l.direction === 'to_other') return isEn() ? `To ${l.recipient || 'Someone special'}` : `${l.recipient || '소중한 사람'}에게`;
+  if (l.direction === 'from_other') return pick('받은 편지', 'Received');
+  return DIRECTIONS[l.direction] ? DIRECTIONS[l.direction].label : pick('편지', 'Letter');
 }
 function visibleTitle(l) {
   if (l.cancelled) return '취소된 편지';
@@ -1856,7 +1931,9 @@ function stampBadgeHTML(stamp, size = '') {
   const top = stamp.weather
     ? `<div class="stamp-top">${icon(WEATHER_ICON[stamp.weather] || 'sun')}<span class="stamp-w">${esc(stamp.weather)}</span></div>`
     : `<div class="stamp-top">${icon('stamp')}</div>`;
-  return `<div class="stamp ${size}" aria-label="우표 스탬프 ${esc([stamp.mood, stamp.weather, stamp.note].filter(Boolean).join(', '))}">
+  const stampVals = [stamp.mood, stamp.weather, stamp.note].filter(Boolean);
+  const stampWord = (v) => (typeof i18nLookup === 'function' ? (i18nLookup(v) || v) : v);
+  return `<div class="stamp ${size}" aria-label="${isEn() ? 'Stamp ' + esc(stampVals.map(v => (typeof i18nLookup === 'function' ? (i18nLookup(v) || v) : v)).join(', ')) : '우표 스탬프 ' + esc(stampVals.join(', '))}">
     <div class="stamp-inner">
       ${top}
       <div class="stamp-m">${esc(stamp.mood || '마음')}</div>
@@ -1912,10 +1989,10 @@ function sortLettersForList(list) {
 
 function letterMetaHTML(l, extra = '') {
   const arrived = isArrived(l);
-  const when = `<span>${arrived ? fmtMD(l.arriveAt) + ' 도착' : fmtMDTime(l.arriveAt) + ' 예정'}${l.sample ? ' · 샘플' : ''}${extra}</span>`;
+  const when = `<span>${arrived ? pick(fmtMD(l.arriveAt) + ' 도착', 'Arrived ' + fmtMD(l.arriveAt)) : pick(fmtMDTime(l.arriveAt) + ' 예정', 'Scheduled · ' + fmtMDTime(l.arriveAt))}${l.sample ? pick(' · 샘플', ' · Sample') : ''}${extra}</span>`;
   if (isReceived(l)) {
-    const from = l.sender || '보낸 분';
-    return [`<span class="badge badge-in">${icon('envelope-open', 'xs')} 받은 편지</span>`, `<span>${esc(from)}님이 보냄</span>`, '<span>·</span>', when].join(' ');
+    const from = l.sender || pick('보낸 분', 'Sender');
+    return [`<span class="badge badge-in">${icon('envelope-open', 'xs')} ${pick('받은 편지', 'Received')}</span>`, `<span>${isEn() ? 'From ' + esc(from) : esc(from) + '님이 보냄'}</span>`, '<span>·</span>', when].join(' ');
   }
   return [`<span>${esc(dirShort(l))}</span>`, '<span>·</span>', when].join(' ');
 }
@@ -1926,9 +2003,9 @@ function letterRowHTML(l) {
   const unreadArrived = arrived && !l.read;
   let right = '';
   if (l.cancelled) right = `<span class="badge badge-muted">취소됨</span>`;
-  else if (locked) right = `<span class="badge badge-dday">${dd.label}</span><span class="badge badge-muted">${icon('lock', 'xs')} 잠김</span>`;
+  else if (locked) right = `<span class="badge badge-dday" data-dday-arrive="${esc(l.arriveAt)}">${dd.label}</span><span class="badge badge-muted">${icon('lock', 'xs')} 잠김</span>`;
   else if (arrived) right = unreadArrived ? `<span class="badge badge-new">새 편지</span>` : `<span class="badge badge-muted">읽음</span>`;
-  else right = `<span class="badge badge-dday">${dd.label}</span>${l.lock ? '' : '<span class="badge badge-muted">미리보기</span>'}`;
+  else right = `<span class="badge badge-dday" data-dday-arrive="${esc(l.arriveAt)}">${dd.label}</span>${l.lock ? '' : '<span class="badge badge-muted">미리보기</span>'}`;
   return `<button class="letter-row" data-act="open-card" data-id="${esc(l.id)}" aria-label="${esc(visibleTitle(l))}">
     ${envMiniHTML(l)}
     <span class="lr-main">
@@ -1990,10 +2067,10 @@ function homeLoginCardHTML() {
     </section>`;
 }
 function shelfRecipientText(l) {
-  if (isReceived(l)) return `${l.sender || '보낸 분'}님에게`;
-  if (l.direction === 'to_other') return `${l.recipient || '소중한 사람'}에게`;
-  if (l.direction === 'from_future') return '지금의 나에게';
-  return '미래의 나에게';
+  if (isReceived(l)) return isEn() ? `To ${l.sender || 'Sender'}` : `${l.sender || '보낸 분'}님에게`;
+  if (l.direction === 'to_other') return isEn() ? `To ${l.recipient || 'Someone special'}` : `${l.recipient || '소중한 사람'}에게`;
+  if (l.direction === 'from_future') return pick('지금의 나에게', 'To Present Me');
+  return pick('미래의 나에게', 'To Future Me');
 }
 function homeShelfHTML(upcoming) {
   if (upcoming.length) {
@@ -2004,7 +2081,7 @@ function homeShelfHTML(upcoming) {
       const who = shelfRecipientText(l);
       return `<button type="button" class="shelf-item" data-act="open-card" data-id="${esc(l.id)}" aria-label="${esc(visibleTitle(l))} · ${esc(dd.label)} · ${esc(who)}">
           <span class="shelf-env" style="--seal:${esc(color)};--tilt:${tilts[i % 3]}"><span class="st"></span><span class="se"></span></span>
-          <span class="shelf-tag"><b>${esc(dd.label)}</b><span>${esc(who)}</span></span>
+          <span class="shelf-tag"><b data-dday-arrive="${esc(l.arriveAt)}">${esc(dd.label)}</b><span>${esc(who)}</span></span>
         </button>`;
     }).join('');
     return `<div class="shelf" id="home-shelf"><div class="shelf-row">${items}</div></div>`;
@@ -2017,18 +2094,20 @@ function homeShelfHTML(upcoming) {
 }
 function homeHTML() {
   const now = new Date();
-  const dateLine = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일 ${DAY_KO[now.getDay()]}요일`;
+  const dateLine = isEn()
+    ? `${DAY_EN_FULL[now.getDay()]}, ${MON_EN_FULL[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`
+    : `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일 ${DAY_KO[now.getDay()]}요일`;
   const h = now.getHours();
-  const part = h < 5 ? '깊은 밤' : h < 12 ? '아침' : h < 18 ? '오후' : '저녁';
+  const part = h < 5 ? pick('깊은 밤', 'Late night') : h < 12 ? pick('아침', 'Morning') : h < 18 ? pick('오후', 'Afternoon') : pick('저녁', 'Evening');
   const letters = state.letters;
   const unreadArrived = letters.filter(l => isArrived(l) && !l.read && !l.cancelled).sort((a, b) => new Date(b.arriveAt) - new Date(a.arriveAt));
   const upcoming = letters.filter(l => !isArrived(l) && !l.cancelled).sort((a, b) => new Date(a.arriveAt) - new Date(b.arriveAt));
 
   const arrivedBanner = unreadArrived.length ? `
-    <button class="arrived-banner" id="arrived-banner" data-act="open-arrived" aria-label="도착한 편지 ${unreadArrived.length}통 열어 보기">
+    <button class="arrived-banner" id="arrived-banner" data-act="open-arrived" aria-label="${pick(`도착한 편지 ${unreadArrived.length}통 열어 보기`, `Open ${unreadArrived.length} new letter${unreadArrived.length === 1 ? '' : 's'}`)}">
       <span class="arrived-ico"><b>${unreadArrived.length}</b></span>
       <span class="arrived-txt">
-        <b>도착한 편지가 ${unreadArrived.length}통 있어요</b>
+        <b>${pick(`도착한 편지가 ${unreadArrived.length}통 있어요`, `${unreadArrived.length} new letter${unreadArrived.length === 1 ? '' : 's'} arrived`)}</b>
         <small>${esc(visibleTitle(unreadArrived[0]))}</small>
       </span>
       <span class="arrived-go">${icon('chev-r', 'sm')}</span>
@@ -2058,9 +2137,11 @@ function homeHTML() {
       <div class="brand-mark brand-mark-img"><img src="icon-512.png" alt=""></div>
       <div>
         <div class="brand-name">소통</div>
-        <div class="brand-sub">SOTONG</div>
+        <div class="brand-sub">${isEn() ? 'TIME LETTER' : 'SOTONG'}</div>
       </div>
-      <div class="today-pill">${pad2(now.getMonth() + 1)}.${pad2(now.getDate())} ${DAY_KO[now.getDay()]}</div>
+      <div class="today-pill">${isEn() ? `${MON_EN[now.getMonth()]} ${now.getDate()} ${DAY_EN[now.getDay()]}` : `${pad2(now.getMonth() + 1)}.${pad2(now.getDate())} ${DAY_KO[now.getDay()]}`}</div>
+      ${bgmToggleHTML()}
+      ${langToggleHTML()}
     </div>
     <section class="hero">
       <p class="hero-date">${dateLine} · ${part}</p>
@@ -2140,11 +2221,11 @@ function archiveCardHTML(l) {
   const locked = isLockedNow(l);
   const received = isReceived(l);
   const dd = ddayInfo(l.arriveAt);
-  const meta = letterMetaHTML(l, l.photos && l.photos.length ? ` · 사진 ${l.photos.length}장` : '');
+  const meta = letterMetaHTML(l, l.photos && l.photos.length ? pick(` · 사진 ${l.photos.length}장`, ` · ${l.photos.length} photo${l.photos.length === 1 ? '' : 's'}`) : '');
   const rightBadges = [];
   if (l.cancelled) rightBadges.push('<span class="badge badge-muted">취소됨</span>');
-  else if (locked) rightBadges.push(`<span class="badge badge-dday">${dd.label}</span>`, `<span class="badge badge-muted">${icon('lock', 'xs')} 잠김</span>`);
-  else if (!arrived) rightBadges.push(`<span class="badge badge-dday">${dd.label}</span>`);
+  else if (locked) rightBadges.push(`<span class="badge badge-dday" data-dday-arrive="${esc(l.arriveAt)}">${dd.label}</span>`, `<span class="badge badge-muted">${icon('lock', 'xs')} 잠김</span>`);
+  else if (!arrived) rightBadges.push(`<span class="badge badge-dday" data-dday-arrive="${esc(l.arriveAt)}">${dd.label}</span>`);
   else if (!l.read) rightBadges.push('<span class="badge badge-new">새 편지</span>');
   else rightBadges.push('<span class="badge badge-muted">읽음</span>');
   if (l.replyTo) rightBadges.push('<span class="badge badge-re">RE</span>');
@@ -2167,7 +2248,7 @@ function archiveCardHTML(l) {
 function archiveListHTML() {
   const list = archiveFiltered();
   const q = (ui.archiveQuery || '').trim();
-  const countHTML = `<p class="result-count" id="archive-count">${q ? `‘${esc(q)}’ 검색 결과 ` : ''}편지 ${list.length}통</p>`;
+  const countHTML = `<p class="result-count" id="archive-count">${q ? (isEn() ? `Results for ‘${esc(q)}’ · ` : `‘${esc(q)}’ 검색 결과 `) : ''}${isEn() ? `${list.length} letter${list.length === 1 ? '' : 's'}` : `편지 ${list.length}통`}</p>`;
   if (!list.length) {
     return `${countHTML}<div class="empty" id="archive-list-inner">${icon('search')}${q ? '검색 결과가 없어요.<br>다른 단어로 검색해 보세요.' : '아직 보관된 편지가 없어요.'}</div>`;
   }
@@ -2213,14 +2294,14 @@ function resetDraft() {
   writeResult = null;
 }
 function draftToName(d) {
-  if (d.direction === 'to_other') return (d.recipient || '').trim() || '소중한 사람';
-  if (d.direction === 'from_future') return '지금의 나';
-  return '미래의 나';
+  if (d.direction === 'to_other') return (d.recipient || '').trim() || pick('소중한 사람', 'Someone special');
+  if (d.direction === 'from_future') return pick('지금의 나', 'Present Me');
+  return pick('미래의 나', 'Future Me');
 }
 function draftFromName(d) {
-  if (d.direction === 'to_other') return '안나';
-  if (d.direction === 'from_future') return '미래의 나';
-  return '지금의 나';
+  if (d.direction === 'to_other') return pick('안나', 'Anna');
+  if (d.direction === 'from_future') return pick('미래의 나', 'Future Me');
+  return pick('지금의 나', 'Present Me');
 }
 function showWizError(msg) {
   const el = document.getElementById('w-error');
@@ -2374,13 +2455,13 @@ function step2HTML() {
 }
 
 function arriveSummaryText(iso) {
-  if (!iso) return `<b>도착 날짜를 아직 정하지 않았어요</b><small>위에서 날짜와 시각을 골라 주세요</small>`;
+  if (!iso) return pick(`<b>도착 날짜를 아직 정하지 않았어요</b><small>위에서 날짜와 시각을 골라 주세요</small>`, `<b>Arrival date not set yet</b><small>Pick a date and time above</small>`);
   const diff = new Date(iso).getTime() - Date.now();
-  if (diff <= 0) return `<b>${fmtDateTimeLong(iso)}</b><small>지금 바로 도착해요 · 봉인하면 바로 열어 볼 수 있어요</small>`;
+  if (diff <= 0) return pick(`<b>${fmtDateTimeLong(iso)}</b><small>지금 바로 도착해요 · 봉인하면 바로 열어 볼 수 있어요</small>`, `<b>${fmtDateTimeLong(iso)}</b><small>Arrives right now · seal it and open it instantly</small>`);
   const dd = ddayInfo(iso);
-  if (dd.days === 0) return `<b>${fmtDateTimeLong(iso)}</b><small>${dd.label} 도착해요</small>`;
+  if (dd.days === 0) return pick(`<b>${fmtDateTimeLong(iso)}</b><small>${dd.label} 도착해요</small>`, `<b>${fmtDateTimeLong(iso)}</b><small>Arrives ${dd.label}</small>`);
   const days = Math.floor(diff / 86400000);
-  return `<b>${fmtDateTimeLong(iso)}</b><small>${dd.label} · 약 ${days >= 1 ? days + '일' : '하루 안'} 뒤에 도착해요</small>`;
+  return pick(`<b>${fmtDateTimeLong(iso)}</b><small>${dd.label} · 약 ${days >= 1 ? days + '일' : '하루 안'} 뒤에 도착해요</small>`, `<b>${fmtDateTimeLong(iso)}</b><small>${dd.label} · arrives in about ${days >= 1 ? days + (days === 1 ? ' day' : ' days') : 'a day'}</small>`);
 }
 
 function step3HTML() {
@@ -2424,16 +2505,17 @@ function step4HTML() {
   const sealWords = SEAL_WORDS.map(w => `<button type="button" class="seal-word ${d.sealWord === w ? 'on' : ''}" data-act="pick-seal-word" data-word="${w}" aria-pressed="${d.sealWord === w}">${w}</button>`).join('');
   const toneName = (PAPER_TONES.find(t => t.id === d.paperTone) || PAPER_TONES[0]).name;
   const lockBadge = d.lock ? `<span class="badge badge-dday">${icon('lock', 'xs')} 도착 전 잠금</span>` : `<span class="badge badge-muted">${icon('unlock', 'xs')} 바로 열람 가능</span>`;
-  const stampNote = d.stamp && (d.stamp.mood || d.stamp.weather || d.stamp.note) ? ` <small>· 우표 ${esc([d.stamp.weather, d.stamp.mood].filter(Boolean).join(' '))}</small>` : '';
+  const stampVals4 = [d.stamp && d.stamp.weather, d.stamp && d.stamp.mood].filter(Boolean);
+  const stampNote = d.stamp && (d.stamp.mood || d.stamp.weather || d.stamp.note) ? ` <small>${isEn() ? '· Stamp ' + esc(stampVals4.map(v => (i18nLookup(v) || v)).join(' ')) : '· 우표 ' + esc(stampVals4.join(' '))}</small>` : '';
   return `
     <h2 class="wiz-step-title">봉인하기 전 마지막 확인</h2>
     <p class="wiz-step-sub">왁스 씰을 고르고, 편지가 봉인되는 순간을 확인해 주세요.</p>
     <div class="env-preview-wrap" id="preview-wrap">${envelopeForDraft(d)}</div>
     <div class="confirm-meta">
       <div class="cm-row"><span class="cm-k">방향</span><span class="cm-v">${DIRECTIONS[d.direction].label}</span></div>
-      <div class="cm-row"><span class="cm-k">받는 사람</span><span class="cm-v">${esc(draftToName(d))} <small>· 보내는 사람 ${esc(draftFromName(d))}</small></span></div>
-      <div class="cm-row"><span class="cm-k">도착</span><span class="cm-v">${fmtDateTimeLong(d.arriveAt)} <small>· ${arrivedNow ? '바로 도착' : dd.label}</small></span></div>
-      <div class="cm-row"><span class="cm-k">편지지</span><span class="cm-v">${toneName}${stampNote}${d.photos.length ? ` <small>· 사진 ${d.photos.length}장</small>` : ''}</span></div>
+      <div class="cm-row"><span class="cm-k">받는 사람</span><span class="cm-v">${esc(draftToName(d))} <small>${pick('· 보내는 사람 ' + esc(draftFromName(d)), '· From ' + esc(draftFromName(d)))}</small></span></div>
+      <div class="cm-row"><span class="cm-k">도착</span><span class="cm-v">${fmtDateTimeLong(d.arriveAt)} <small>· ${arrivedNow ? '바로 도착' : `<span data-dday-arrive="${esc(d.arriveAt)}">${esc(dd.label)}</span>`}</small></span></div>
+      <div class="cm-row"><span class="cm-k">편지지</span><span class="cm-v">${toneName}${stampNote}${d.photos.length ? ` <small>${pick(`· 사진 ${d.photos.length}장`, `· ${d.photos.length} photo${d.photos.length === 1 ? '' : 's'}`)}</small>` : ''}</span></div>
       <div class="cm-row"><span class="cm-k">잠금</span><span class="cm-v" style="display:flex;gap:6px;flex-wrap:wrap">${lockBadge}</span></div>
     </div>
     <section class="seal-box" aria-label="왁스 씰 고르기">
@@ -2454,13 +2536,13 @@ function doneSelfHTML(letter) {
   return `<div class="done-wrap" id="write-done">
     <div class="done-badge">${icon('check')}</div>
     <h2 class="done-title">편지가 봉인되었어요</h2>
-    <p class="done-sub">${esc(toNameOf(letter))}에게 가는 편지 · ${fmtDateTimeLong(letter.arriveAt)} 도착</p>
+    <p class="done-sub">${isEn() ? `A letter to ${esc(toNameOf(letter))} · arrives ${fmtDateTimeLong(letter.arriveAt)}` : `${esc(toNameOf(letter))}에게 가는 편지 · ${fmtDateTimeLong(letter.arriveAt)} 도착`}</p>
     <div class="done-env">${envelopeForLetter(letter)}</div>
     <div class="done-card">
       <div class="lr-title">${esc(letter.title)}</div>
       <div class="dc-row">
-        <span class="badge badge-dday">${arrived ? '도착' : dd.label}</span>
-        <span class="badge badge-muted">${letter.lock ? icon('lock', 'xs') + ' 도착 전 잠금' : icon('unlock', 'xs') + ' 바로 열람 가능'}</span>
+        <span class="badge badge-dday" data-dday-arrive="${esc(letter.arriveAt)}">${arrived ? '도착' : dd.label}</span>
+        <span class="badge badge-muted">${letter.lock ? icon('lock', 'xs') + pick(' 도착 전 잠금', ' Sealed until arrival') : icon('unlock', 'xs') + pick(' 바로 열람 가능', ' Open now')}</span>
         <span class="badge badge-muted"><span class="dot" style="background:${letter.seal.color};width:10px;height:10px"></span>${esc(letter.seal.word)}</span>
         ${letter.stamp ? '<span class="badge badge-muted">우표 스탬프</span>' : ''}
       </div>
@@ -2475,19 +2557,19 @@ function doneSelfHTML(letter) {
 
 function kakaoDescText(letter) {
   return isArrived(letter)
-    ? `${letter.recipient}님에게 · 지금 바로 개봉 · ${TAGLINE}`
-    : `${letter.recipient}님에게 · ${fmtMDTime(letter.arriveAt)} 개봉! · ${TAGLINE}`;
+    ? pick(`${letter.recipient}님에게 · 지금 바로 개봉 · ${tagline()}`, `To ${letter.recipient} · Open now · ${tagline()}`)
+    : pick(`${letter.recipient}님에게 · ${fmtMDTime(letter.arriveAt)} 개봉! · ${tagline()}`, `To ${letter.recipient} · Opens ${fmtMDTime(letter.arriveAt)} · ${tagline()}`);
 }
 function doneShareHTML(res) {
   const letter = res.letter;
   const arrivedNow = isArrived(letter);
   const subLine = arrivedNow
-    ? `${letter.recipient}님에게 · 지금 바로 개봉`
-    : `${letter.recipient}님에게 · ${fmtMDTime(letter.arriveAt)} 개봉!`;
+    ? pick(`${letter.recipient}님에게 · 지금 바로 개봉`, `To ${letter.recipient} · Open now`)
+    : pick(`${letter.recipient}님에게 · ${fmtMDTime(letter.arriveAt)} 개봉!`, `To ${letter.recipient} · Opens ${fmtMDTime(letter.arriveAt)}`);
   return `<div class="done-wrap" id="write-done">
     <div class="done-badge">${icon('check')}</div>
     <h2 class="done-title">편지가 봉인되었어요</h2>
-    <p class="done-sub">${esc(letter.recipient)}님에게 가는 편지 · ${fmtDateTimeLong(letter.arriveAt)} ${arrivedNow ? '도착' : '개봉'}</p>
+    <p class="done-sub">${isEn() ? `A letter to ${esc(letter.recipient)} · ${arrivedNow ? 'arrives' : 'opens'} ${fmtDateTimeLong(letter.arriveAt)}` : `${esc(letter.recipient)}님에게 가는 편지 · ${fmtDateTimeLong(letter.arriveAt)} ${arrivedNow ? '도착' : '개봉'}`}</p>
     <div class="done-env">${envelopeForLetter(letter)}</div>
     <section class="share-box">
       <p class="share-label">${icon('sparkle')} 카카오톡 공유 카드 미리보기</p>
@@ -2496,7 +2578,7 @@ function doneShareHTML(res) {
         <div class="kakao-body">
           <p class="kakao-line">안나님이 보낸 미래의 편지가 도착 예정이에요</p>
           <p class="kakao-sub" id="share-card-sub">${esc(subLine)}</p>
-          <p class="kakao-brand">${TAGLINE}</p>
+          <p class="kakao-brand">${tagline()}</p>
         </div>
       </div>
       <p class="hint">카카오톡 버튼을 누르면 카카오톡 공유 카드가 열려요. 오프라인 등 공유를 열 수 없는 환경에서는 공유 링크를 대신 복사해 드려요.</p>
@@ -2949,7 +3031,7 @@ function cdCellsHTML(ms) {
   const h = Math.floor((ms % 86400000) / 3600000);
   const m = Math.floor((ms % 3600000) / 60000);
   const s = Math.floor((ms % 60000) / 1000);
-  return [[d, '일'], [pad2(h), '시간'], [pad2(m), '분'], [pad2(s), '초']]
+  return [[d, pick('일', 'days')], [pad2(h), pick('시간', 'hrs')], [pad2(m), pick('분', 'min')], [pad2(s), pick('초', 'sec')]]
     .map(([v, l]) => `<div class="cd-cell"><b>${v}</b><span>${l}</span></div>`).join('');
 }
 
@@ -2960,13 +3042,13 @@ function sheetHTML(l, mode) {
   const fromName = isShared ? (l.fromName || '안나') : fromNameOf(l);
   const photos = l.photos || [];
   const dirIcon = isShared ? 'envelope-open' : (l.direction === 'from_future' ? 'feather' : l.direction === 'to_other' ? 'share' : l.direction === 'from_other' ? 'envelope-open' : 'send');
-  const dirText = isShared ? '미래의 편지' : (isReceived(l) ? `${dirLabel(l)} · ${fromName}님이 보냄` : dirLabel(l));
+  const dirText = isShared ? pick('미래의 편지', 'A letter through time') : (isReceived(l) ? (isEn() ? `${dirLabel(l)} · From ${fromName}` : `${dirLabel(l)} · ${fromName}님이 보냄`) : dirLabel(l));
   const tone = ['ivory', 'cream', 'kraft'].includes(l.paperTone) ? l.paperTone : 'ivory';
   return `<article class="sheet tone-${tone} letter-reveal" id="letter-sheet">
     <div class="sheet-head">
       <span class="sheet-dir rv" style="--rv-delay:0ms">${icon(dirIcon)} ${esc(dirText)}${l.replyTo ? ` · <span style="color:var(--brown);font-weight:800">RE: ${esc(l.replyTo.title)}</span>` : ''}</span>
       <h1 class="sheet-title rv" id="letter-title" style="--rv-delay:120ms">${esc(l.title)}</h1>
-      <div class="sheet-meta rv" style="--rv-delay:240ms"><span>쓴 날 ${fmtYMD(l.createdAt)}</span><span>도착한 날 ${fmtYMD(l.arriveAt)}</span></div>
+      <div class="sheet-meta rv" style="--rv-delay:240ms"><span>${pick('쓴 날 ', 'Written ')}${fmtYMD(l.createdAt)}</span><span>${pick('도착한 날 ', 'Arrived ')}${fmtYMD(l.arriveAt)}</span></div>
       <div class="sheet-stamps rv" style="--rv-delay:240ms">
         <div class="ss-left">
           <span class="seal-chip"><i style="--c:${esc(l.seal.color)}"></i>${esc(l.seal.name)} · ${esc(l.seal.word)}</span>
@@ -2997,15 +3079,15 @@ function sharedFooterHTML(l) {
     ${l ? `<div class="shared-save-slot" data-shared-save-slot>${sharedSaveSlotHTML(l)}</div>` : ''}
     <p class="reply-title">마음이 닿았다면, 당신도 한 통 보내 볼까요?</p>
     <button type="button" class="btn btn-primary btn-block" data-act="cta-home" id="cta-home-btn">${icon('pen')} 나도 소통으로 편지 보내기</button>
-    <div class="reply-quick"><span>${TAGLINE}</span></div>
+    <div class="reply-quick"><span>${tagline()}</span></div>
   </section>`;
 }
 function letterOverlayHTML(letter, mode) {
   const isShared = mode === 'shared';
-  return `<div class="letter-overlay" id="letter-overlay" role="dialog" aria-modal="true" aria-label="편지 읽기">
+  return `<div class="letter-overlay" id="letter-overlay" role="dialog" aria-modal="true" aria-label="${pick('편지 읽기', 'Read letter')}">
     <div class="letter-topbar">
       <button type="button" class="letter-back" data-act="letter-close" id="letter-close-btn">${icon('chev-l')} ${isShared ? '봉투 닫기' : '다시 봉투에 넣기'}</button>
-      ${isShared ? `<span class="badge badge-muted" style="font-weight:700">${icon('envelope-open', 'xs')} FROM. ${esc(letter.fromName || '안나')}</span>` : `<button type="button" class="icon-btn danger" data-act="ask-delete-current" id="letter-delete-btn" aria-label="편지 삭제">${icon('trash')}</button>`}
+      ${isShared ? `<span class="badge badge-muted" style="font-weight:700">${icon('envelope-open', 'xs')} FROM. ${esc(letter.fromName || '안나')}</span>` : `<button type="button" class="icon-btn danger" data-act="ask-delete-current" id="letter-delete-btn" aria-label="${pick('편지 삭제', 'Delete letter')}">${icon('trash')}</button>`}
     </div>
     <div class="letter-wrap letter-reveal" id="letter-wrap">
       ${sheetHTML(letter, mode)}
@@ -3043,13 +3125,13 @@ function openEnvelopeOverlay(letter, opts = {}) {
   const isShared = envMode === 'shared';
   const toName = isShared ? (letter.toName || letter.recipient || '소중한 사람') : toNameOf(letter);
   const fromName = isShared ? (letter.fromName || '안나') : fromNameOf(letter);
-  const cap = letter.direction === 'to_future' ? '지난날의 내가 보낸 편지가 도착했어요'
-    : letter.direction === 'from_future' ? '미래의 나에게서 편지가 도착했어요'
-    : `${fromName}님이 보낸 편지가 도착했어요`;
+  const cap = letter.direction === 'to_future' ? pick('지난날의 내가 보낸 편지가 도착했어요', 'A letter from your past self has arrived')
+    : letter.direction === 'from_future' ? pick('미래의 나에게서 편지가 도착했어요', 'A letter from your future self has arrived')
+    : pick(`${fromName}님이 보낸 편지가 도착했어요`, `A letter from ${fromName} has arrived`);
   const host = isShared ? document.getElementById('shared-root') : document.getElementById('overlay-root');
   host.innerHTML = `<div class="env-overlay" id="env-overlay" role="dialog" aria-modal="true" aria-label="편지 봉투 열기">
     <div class="env-overlay-inner">
-      <div class="env-top"><span class="env-top-stamp">${icon('stamp')} 소통 · ${TAGLINE}</span>${envSoundToggleHTML()}</div>
+      <div class="env-top"><span class="env-top-stamp">${icon('stamp')} 소통 · ${tagline()}</span>${envSoundToggleHTML()}</div>
       <div class="env-stage">
         <p class="env-caption">${esc(cap)}</p>
         <p class="env-caption-sub">${fmtDateTime(letter.arriveAt)} · To. ${esc(toName)}</p>
@@ -3176,6 +3258,97 @@ function playIntroPaperSound() {
   });
   if (started) introSoundPlayed = true;
   return started;
+}
+/* ---------- 배경 음악 (오리지널 가야금 BGM · HTML5 <audio> 전용, 합성음·fallback 없음) ----------
+   · 파일 자체가 mean -29.9 dB / max -12.3 dB 로 잔잔하게 마스터돼 있고 volume 0.9 로 재생한다.
+   · 앱을 열면 바로 재생(startMainApp → bgmStart). iOS WKWebView(Capacitor)는 자동 재생을 허용하고,
+     웹 브라우저가 막으면 첫 터치/클릭 1회에 자연스럽게 시작한다.
+   · 설정(localStorage 'sotong_bgm_on') 기본값 ON — 끄면 즉시 pause, 켜면 즉시 play.
+   · 백그라운드(document.hidden / pagehide)에서는 즉시 pause, 돌아오면 이어서 재생. */
+const BGM_FILE = 'assets/audio/sotong-bgm.mp3';
+const BGM_KEY = 'sotong_bgm_on';
+const BGM_VOLUME = 0.9;
+const BGM_GESTURES = ['pointerdown', 'touchstart', 'click', 'keydown'];
+let bgmEl = null;
+let bgmGestureBound = false;
+function bgmOn() {
+  try { return localStorage.getItem(BGM_KEY) !== 'off'; } catch (e) { return true; }
+}
+function bgmAudio() {
+  if (bgmEl && bgmEl.isConnected) return bgmEl;
+  let el = document.getElementById('bgm-audio');
+  if (!el) {
+    el = document.createElement('audio');
+    el.id = 'bgm-audio';
+    el.preload = 'auto';
+    el.loop = true;
+    el.setAttribute('playsinline', '');
+    el.setAttribute('aria-hidden', 'true');
+    el.style.cssText = 'position:absolute;width:0;height:0;opacity:0;pointer-events:none';
+    el.src = BGM_FILE;
+    (document.body || document.documentElement).appendChild(el);
+  }
+  try { el.volume = BGM_VOLUME; } catch (e) {}
+  try { el.muted = false; } catch (e) {}
+  bgmEl = el;
+  return el;
+}
+function bgmGestureHandler() {
+  if (!bgmOn() || document.hidden) { unbindBgmGesture(); return; }
+  const el = bgmAudio();
+  if (!el.paused) { unbindBgmGesture(); return; }
+  bgmPlay();
+}
+function bindBgmGesture() {
+  if (bgmGestureBound) return;
+  bgmGestureBound = true;
+  BGM_GESTURES.forEach(ev => document.addEventListener(ev, bgmGestureHandler, { capture: true, passive: true }));
+}
+function unbindBgmGesture() {
+  if (!bgmGestureBound) return;
+  bgmGestureBound = false;
+  BGM_GESTURES.forEach(ev => document.removeEventListener(ev, bgmGestureHandler, { capture: true }));
+}
+function bgmPlay() {
+  if (!bgmOn() || document.hidden) return false;
+  let el;
+  try { el = bgmAudio(); } catch (e) { return false; }
+  if (!el || typeof el.play !== 'function') return false;
+  try {
+    el.volume = BGM_VOLUME;
+    el.muted = false;
+    if (!el.paused) { unbindBgmGesture(); return true; }   // 이미 재생 중이면 처음으로 되돌리지 않는다
+    const p = el.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => { unbindBgmGesture(); }).catch(() => { if (bgmOn() && !document.hidden) bindBgmGesture(); });
+    } else unbindBgmGesture();
+    return true;
+  } catch (e) {
+    bindBgmGesture();
+    return false;
+  }
+}
+function bgmPause() {
+  if (bgmEl) { try { bgmEl.pause(); } catch (e) {} }
+}
+function bgmStart() {
+  if (bgmOn()) bgmPlay();
+}
+function bgmToggleHTML() {
+  const on = bgmOn();
+  return `<button type="button" class="bgm-toggle${on ? '' : ' off'}" data-act="toggle-bgm" id="bgm-toggle" aria-pressed="${on ? 'true' : 'false'}" aria-label="배경 음악 ${on ? '끄기' : '켜기'}" title="배경 음악 ${on ? '켜짐' : '꺼짐'}">${icon(on ? 'music' : 'music-off')}</button>`;
+}
+function setBgmOn(next) {
+  const on = !!next;
+  try { localStorage.setItem(BGM_KEY, on ? 'on' : 'off'); } catch (e) {}
+  $$('.bgm-toggle').forEach(b => { b.outerHTML = bgmToggleHTML(); });
+  if (on) bgmPlay(); else bgmPause();
+  return on;
+}
+function toggleBgm() {
+  const on = setBgmOn(!bgmOn());
+  toast(on ? '배경 음악을 켰어요.' : '배경 음악을 껐어요.', 1700);
+  if (ui.booted && ui.tab === 'settings') renderView();
 }
 function spawnEnvelopeParticles(env) {
   if (!env) return;
@@ -3317,9 +3490,9 @@ function openCountdownModal(letter) {
   const wrap = openModal(`<div class="modal modal-center cd-wrap" role="dialog" aria-modal="true" aria-labelledby="cd-title">
       ${envelopeHTML({ sealColor: letter.seal.color, sealWord: letter.seal.word, to: toName, from: fromName, stamp: null })}
       <h3 class="cd-title" id="cd-title">아직 봉인된 편지예요</h3>
-      <p class="cd-sub">${received ? `${esc(fromName)}님이 보낸 편지가` : `${esc(toName)}에게 가는 편지가`}<br>도착을 기다리고 있어요.</p>
+      <p class="cd-sub">${received ? `${esc(fromName)}${pick('님이 보낸 편지가', "'s letter")}` : `${esc(toName)}${pick('에게 가는 편지가', "'s letter")}`}<br>${pick('도착을 기다리고 있어요.', 'is on its way to you.')}</p>
       <div class="cd-grid" id="cd-grid">${cdCellsHTML(new Date(letter.arriveAt).getTime() - Date.now())}</div>
-      <p class="cd-date">${fmtDateTimeLong(letter.arriveAt)} 도착</p>
+      <p class="cd-date">${isEn() ? `Arrives ${fmtDateTimeLong(letter.arriveAt)}` : `${fmtDateTimeLong(letter.arriveAt)} 도착`}</p>
       <p class="cd-note" id="cd-note">도착 시각이 되면 봉투를 열 수 있어요. 내용은 그때까지 잠겨 있어요.</p>
       <div class="modal-actions row" style="width:100%;margin-top:14px" id="cd-actions">
         ${received
@@ -3547,7 +3720,7 @@ let sharedRetryId = null;
 function sharedTopHTML() {
   return `<div class="shared-top">
       <div class="shared-brand"><span class="brand-mark">${icon('envelope')}</span><span class="brand-name">소통</span></div>
-      <div class="shared-tag">${TAGLINE}</div>
+      <div class="shared-tag">${tagline()}</div>
     </div>`;
 }
 function sharedShellOpen() {
@@ -3605,7 +3778,7 @@ function renderSharedLoading() {
         <span class="shared-loading-dots" aria-hidden="true"><i></i><i></i><i></i></span>
       </div>
     </div>
-    <div class="shared-foot"><b>소통 · SOTONG</b><br>${TAGLINE}</div>
+    <div class="shared-foot"><b>소통 · SOTONG</b><br>${tagline()}</div>
   </div>`;
 }
 function renderSharedNotFound() {
@@ -3618,7 +3791,7 @@ function renderSharedNotFound() {
       <p class="shared-sub">삭제되었거나 잘못된 링크예요.<br>보낸 분에게 링크를 다시 받아 보세요.</p>
       <button type="button" class="btn btn-primary" data-act="cta-home" id="cta-home-btn">${icon('pen')} 나도 소통으로 편지 보내기</button>
     </div>
-    <div class="shared-foot"><b>소통 · SOTONG</b><br>${TAGLINE}</div>
+    <div class="shared-foot"><b>소통 · SOTONG</b><br>${tagline()}</div>
   </div>`;
 }
 function renderSharedCancelled() {
@@ -3632,7 +3805,7 @@ function renderSharedCancelled() {
       <p class="shared-sub">도착 예정이었던 편지가 취소되어<br>더 이상 열 수 없어요.</p>
       <button type="button" class="btn btn-primary" data-act="cta-home" id="cta-home-btn">${icon('pen')} 나도 소통으로 편지 보내기</button>
     </div>
-    <div class="shared-foot"><b>소통 · SOTONG</b><br>${TAGLINE}</div>
+    <div class="shared-foot"><b>소통 · SOTONG</b><br>${tagline()}</div>
   </div>`;
 }
 function renderSharedLoadError(retryId) {
@@ -3647,7 +3820,7 @@ function renderSharedLoadError(retryId) {
       <button type="button" class="btn btn-primary" data-act="retry-shared" id="retry-shared-btn">${icon('clock')} 다시 시도</button>
       <button type="button" class="btn btn-ghost" style="margin-top:8px" data-act="cta-home">${icon('pen')} 나도 소통으로 편지 보내기</button>
     </div>
-    <div class="shared-foot"><b>소통 · SOTONG</b><br>${TAGLINE}</div>
+    <div class="shared-foot"><b>소통 · SOTONG</b><br>${tagline()}</div>
   </div>`;
 }
 async function handleRemoteSharedHash(rawId) {
@@ -3704,14 +3877,14 @@ function renderSharedLocked() {
     <div class="shared-main">
       <p class="shared-eyebrow">A LETTER IS ON ITS WAY</p>
       <h1 class="shared-title">아직 봉인이 풀리지 않았어요</h1>
-      <p class="shared-sub"><b>${esc(l.toName)}</b>님에게 보낸 편지가<br>도착을 기다리고 있어요.</p>
+      <p class="shared-sub">${isEn() ? `<b>${esc(l.toName)}</b>'s letter<br>is on its way to you.` : `<b>${esc(l.toName)}</b>님에게 보낸 편지가<br>도착을 기다리고 있어요.`}</p>
       ${envelopeHTML({ sealColor: l.seal.color, sealWord: l.seal.word, to: l.toName, from: l.fromName, stamp: null })}
       <div class="cd-grid" id="shared-cd">${cdCellsHTML(new Date(l.arriveAt).getTime() - Date.now())}</div>
-      <p class="shared-date" id="shared-date">${fmtDateTimeLong(l.arriveAt)} 개봉</p>
+      <p class="shared-date" id="shared-date">${isEn() ? `Opens ${fmtDateTimeLong(l.arriveAt)}` : `${fmtDateTimeLong(l.arriveAt)} 개봉`}</p>
       <p class="shared-note">도착 시각이 되면 봉투가 저절로 열려요.<br>그때까지 편지 내용은 봉인되어 있어요.</p>
       <div class="shared-save-slot" data-shared-save-slot id="shared-save-slot">${sharedSaveSlotHTML(l)}</div>
     </div>
-    <div class="shared-foot"><b>소통 · SOTONG</b><br>${TAGLINE}</div>
+    <div class="shared-foot"><b>소통 · SOTONG</b><br>${tagline()}</div>
   </div>`;
   tickHandle = setInterval(() => {
     const rem = new Date(l.arriveAt).getTime() - Date.now();
@@ -3734,16 +3907,16 @@ function renderSharedArrived() {
   const sr = document.getElementById('shared-root');
   sr.innerHTML = `<div class="env-overlay" style="position:absolute;inset:0" id="env-overlay" role="dialog" aria-modal="true" aria-label="편지 봉투 열기">
     <div class="env-overlay-inner">
-      <div class="env-top"><span class="env-top-stamp">${icon('stamp')} 소통 · ${TAGLINE}</span>${envSoundToggleHTML()}</div>
+      <div class="env-top"><span class="env-top-stamp">${icon('stamp')} 소통 · ${tagline()}</span>${envSoundToggleHTML()}</div>
       <div class="env-stage">
-        <p class="env-caption">${esc(l.fromName)}님이 보낸 미래의 편지가 도착했어요</p>
+        <p class="env-caption">${isEn() ? `A letter from ${esc(l.fromName)} has arrived` : `${esc(l.fromName)}님이 보낸 미래의 편지가 도착했어요`}</p>
         <p class="env-caption-sub">${fmtDateTime(l.arriveAt)} · To. ${esc(l.toName)}</p>
         ${envelopeHTML({ id: 'open-envelope', sealColor: l.seal.color, sealWord: l.seal.word, to: l.toName, from: l.fromName, stamp: l.stamp || null, sealAttrs: 'data-act="env-open" role="button" aria-label="봉투 열기" tabindex="0"' })}
         <button type="button" class="btn btn-primary env-open-btn" data-act="env-open" id="env-open-btn">${icon('envelope-open')} 봉투 열기</button>
         <p class="env-hint">봉인된 씰을 눌러도 봉투가 열려요</p>
         <div class="shared-save-slot" data-shared-save-slot id="shared-save-slot">${sharedSaveSlotHTML(l)}</div>
       </div>
-      <div class="shared-foot"><b>소통 · SOTONG</b><br>${TAGLINE}</div>
+      <div class="shared-foot"><b>소통 · SOTONG</b><br>${tagline()}</div>
     </div>
   </div>`;
   envLetter = l; envMode = 'shared';
@@ -3759,7 +3932,7 @@ function renderSharedError() {
       <p class="shared-sub">링크가 잘렸거나 형식이 올바르지 않아요.<br>보낸 분에게 링크를 다시 받아 보세요.</p>
       <button type="button" class="btn btn-primary" data-act="cta-home" id="cta-home-btn">소통 시작하기</button>
     </div>
-    <div class="shared-foot"><b>소통 · SOTONG</b><br>${TAGLINE}</div>
+    <div class="shared-foot"><b>소통 · SOTONG</b><br>${tagline()}</div>
   </div>`;
   document.body.classList.add('no-scroll');
 }
@@ -3890,7 +4063,7 @@ async function systemShare() {
   if (!writeResult.link) { toast('공유할 링크가 없어요. 네트워크 확인 후 다시 봉인해 주세요.', 3000); return; }
   if (navigator.share) {
     try {
-      await navigator.share({ title: `소통(SOTONG) · ${TAGLINE}`, text: '안나님이 보낸 미래의 편지가 도착 예정이에요', url: writeResult.link });
+      await navigator.share({ title: `소통(SOTONG) · ${tagline()}`, text: '안나님이 보낸 미래의 편지가 도착 예정이에요', url: writeResult.link });
       return;
     } catch (e) { if (e && e.name === 'AbortError') return; }
   }
@@ -4041,7 +4214,7 @@ function renderLockScreen(msgText = '', shake = false) {
   el.innerHTML = `<div class="lock-inner">
     <div class="lock-logo">${icon('envelope')}</div>
     <div class="lock-name">소통</div>
-    <div class="lock-tag">${TAGLINE}</div>
+    <div class="lock-tag">${tagline()}</div>
     <p class="lock-title">4자리 암호를 입력해 주세요</p>
     <div class="pin-dots ${shake ? 'shake' : ''}" id="lock-dots">${pinDotsHTML(lockBuf.length)}</div>
     <div class="pin-msg" id="lock-msg" role="alert">${esc(msgText || '')}</div>
@@ -4266,8 +4439,21 @@ function settingsHTML() {
   const lastBackup = st.lastBackupAt ? fmtDateTime(st.lastBackupAt) : '아직 백업하지 않았어요';
   return `
     <div class="page-head">
-      <div><p class="eyebrow">SETTINGS</p><h1 class="page-title">설정</h1><p class="page-sub">${TAGLINE}</p></div>
+      <div><p class="eyebrow">SETTINGS</p><h1 class="page-title">설정</h1><p class="page-sub">${tagline()}</p></div>
     </div>
+
+    <p class="eyebrow" style="margin:18px 2px 0">${pick('언어', 'Language')}</p>
+    <div class="set-group" id="set-lang-group">
+      <div class="set-row">
+        <div class="set-ico">${icon('chat')}</div>
+        <div class="set-txt"><b>${pick('언어', 'Language')}</b><small>${pick('앱 화면에 표시할 언어를 선택해요. 선택한 언어는 이 기기에 저장돼요.', 'Choose the language for the app. Your choice is saved on this device.')}</small></div>
+        <div class="set-actions" role="group" aria-label="Language">
+          <button type="button" class="set-btn ${!isEn() ? 'solid' : ''}" data-act="set-lang" data-lang="ko" data-i18n-skip="1" aria-pressed="${!isEn()}" style="min-height:44px" lang="ko">한국어</button>
+          <button type="button" class="set-btn ${isEn() ? 'solid' : ''}" data-act="set-lang" data-lang="en" aria-pressed="${isEn()}" style="min-height:44px">English</button>
+        </div>
+      </div>
+    </div>
+    <p class="set-note">${pick('언어를 바꿔도 편지 내용과 보관함은 그대로 유지돼요.', 'Your letters and archive stay exactly the same when you switch languages.')}</p>
 
     <p class="eyebrow" style="margin:18px 2px 0">보안</p>
     <div class="set-group" id="set-pin-group">
@@ -4290,14 +4476,19 @@ function settingsHTML() {
         <div class="set-txt"><b>종이 소리 (사라락)</b><small>${envSoundOn() ? '켜짐 · 앱을 열 때와 봉투를 열 때 종이 소리가 나요.' : '꺼짐 · 아무 소리 없이 조용히 열려요.'}</small></div>
         <label class="switch"><input type="checkbox" id="set-env-sound-toggle" ${envSoundOn() ? 'checked' : ''} aria-label="종이 소리"><span class="track"></span></label>
       </div>
+      <div class="set-row">
+        <div class="set-ico">${icon(bgmOn() ? 'music' : 'music-off')}</div>
+        <div class="set-txt"><b>배경 음악 (가야금)</b><small>${bgmOn() ? '켜짐 · 앱을 열면 잔잔한 가야금 연주가 흘러요.' : '꺼짐 · 배경 음악 없이 조용히 열려요.'}</small></div>
+        <label class="switch"><input type="checkbox" id="set-bgm-toggle" ${bgmOn() ? 'checked' : ''} aria-label="배경 음악"><span class="track"></span></label>
+      </div>
     </div>
-    <p class="set-note">앱 열기 인트로와 봉투를 열 때 나는 사라락 종이 소리를 켜고 끌 수 있어요.</p>
+    <p class="set-note">종이 소리와 배경 음악은 각각 켜고 끌 수 있어요. 배경 음악은 기본으로 켜져 있고, 앱을 백그라운드로 보내면 멈춰요.</p>
 
     <p class="eyebrow" style="margin:20px 2px 0">알림</p>
     <div class="set-group" id="set-notify-group">
       <div class="set-row">
         <div class="set-ico">${icon('bell')}</div>
-        <div class="set-txt"><b>편지 도착 알림</b><small>도착 예정 편지 ${upcomingCount}통 · 브라우저/앱 알림 준비 설정</small></div>
+        <div class="set-txt"><b>편지 도착 알림</b><small>${pick(`도착 예정 편지 ${upcomingCount}통 · 브라우저/앱 알림 준비 설정`, `${upcomingCount} scheduled letter${upcomingCount === 1 ? '' : 's'} · Browser/app notification setup`)}</small></div>
         <label class="switch"><input type="checkbox" id="notify-toggle" ${st.notify.enabled ? 'checked' : ''} aria-label="편지 도착 알림"><span class="track"></span></label>
       </div>
       <div class="set-row">
@@ -4355,10 +4546,10 @@ function settingsHTML() {
     <p class="eyebrow" style="margin:20px 2px 0">앱 정보</p>
     <div class="set-group" id="set-info-group">
       <div class="info-row"><span>앱 이름</span><span>소통 (SOTONG)</span></div>
-      <div class="info-row"><span>한 줄 소개</span><span>${TAGLINE}</span></div>
+      <div class="info-row"><span>한 줄 소개</span><span>${tagline()}</span></div>
       <div class="info-row"><span>개발</span><span>안나</span></div>
       <div class="info-row"><span>문의</span><span>jellyfish202526@gmail.com</span></div>
-      <div class="info-row"><span>버전</span><span>v1.0.4</span></div>
+      <div class="info-row"><span>버전</span><span>v1.0.5</span></div>
     </div>
     <p class="set-note">내 편지는 기본으로 이 기기(localStorage)에 저장돼요. iPhone 앱에서 Apple로 로그인하면 보관함이 클라우드(Firebase Firestore · 서울)에도 자동 백업돼요. 카카오톡으로 보내는 예약 편지는 짧은 링크(#l=…)로 Firestore에 저장되어, 받는 사람은 로그인 없이 어떤 기기에서든 같은 편지를 열어 볼 수 있어요. 링크로 받은 편지는 ‘내 보관함에 저장’을 누르면 이 기기 보관함에도 함께 담겨요.</p>
 
@@ -4373,9 +4564,9 @@ function settingsHTML() {
 
     <div class="app-foot">
       <div class="af-name">소통 · SOTONG</div>
-      <div>${TAGLINE}</div>
+      <div>${tagline()}</div>
       <div>TIME LETTER · LETTERS THROUGH TIME</div>
-      <div style="margin-top:6px">© 안나 · v1.0.4</div>
+      <div style="margin-top:6px">© 안나 · v1.0.5</div>
     </div>`;
 }
 
@@ -4420,6 +4611,9 @@ function onClickDelegated(e) {
     case 'open-just-sealed': openJustSealed(); break;
     case 'env-open': playEnvelopeOpen(); break;
     case 'toggle-env-sound': toggleEnvSound(); break;
+    case 'toggle-bgm': toggleBgm(); break;
+    case 'toggle-lang': toggleLang(); break;
+    case 'set-lang': setLang(el.dataset.lang); break;
     case 'letter-close': handleLetterClose(); break;
     case 'ask-delete-current': if (currentLetter && !currentLetter.shared) askDeleteLetter(currentLetter.id); break;
     case 'reply': if (currentLetter) startReply(currentLetter, el.dataset.span); break;
@@ -4504,6 +4698,12 @@ function onChangeDelegated(e) {
     renderView();
     return;
   }
+  if (t.id === 'set-bgm-toggle') {
+    const on = setBgmOn(!!t.checked);
+    toast(on ? '배경 음악을 켰어요.' : '배경 음악을 껐어요.', 1700);
+    renderView();
+    return;
+  }
   if (t.id === 'notify-toggle') {
     state.settings.notify.enabled = !!t.checked;
     saveState();
@@ -4578,11 +4778,16 @@ function bindGlobalEvents() {
   document.getElementById('lightbox').addEventListener('click', (e) => { if (e.target.id === 'lightbox') closeLightbox(); });
   // 앱을 백그라운드로 보내기 직전에 대기 중인 클라우드 백업을 바로 올려요.
   document.addEventListener('visibilitychange', () => {
+    if (document.hidden) bgmPause(); else bgmPlay();   // 백그라운드에서는 즉시 멈추고, 돌아오면 이어서 재생(ON일 때)
+    if (!document.hidden) refreshDdayBadges();   // 앱으로 돌아오면 남은 시간 배지를 즉시 최신화
     if (!state || !cloudLinked() || !cloudSettings().autoBackup) return;
     if (document.hidden) { if (cloudUi.dirty) cloudBackupNow({ manual: false }); }
     else if (cloudUi.dirty) cloudSchedule(1200);
   });
+  window.addEventListener('focus', () => refreshDdayBadges());
+  window.addEventListener('pageshow', () => { refreshDdayBadges(); bgmPlay(); });
   window.addEventListener('pagehide', () => {
+    bgmPause();
     if (state && cloudUi.dirty && cloudLinked() && cloudSettings().autoBackup) cloudBackupNow({ manual: false });
   });
 }
@@ -4605,6 +4810,7 @@ function startMainApp() {
   }
   renderTabbar();
   renderView();
+  bgmStart();   // 앱을 열면 배경 음악(가야금 OST)이 바로 흐른다 (ON일 때 · 자동 재생이 막히면 첫 터치에 시작)
 }
 function boot() {
   state = loadState();
@@ -4617,7 +4823,9 @@ function boot() {
   const samplesRemoved = beforeCount - state.letters.length;
   if (firstRun || samplesRemoved > 0) saveState(true);
   resetDraft();
+  i18nInit();
   bindGlobalEvents();
+  startDdayRefresh();
   cloudInit();
   const hash = location.hash || '';
   if (hash.startsWith('#open=')) {
@@ -4634,6 +4842,127 @@ function boot() {
   if (state.settings.pin) hideIntro(true); // 잠금 화면을 먼저 보여 주고, 잠금을 풀면 인트로가 열린다
   else showIntro({ duration: 1050 });
 }
+
+/* ==I18N_BLOCK_BEGIN== */
+/* ============================================================
+   i18n — 한/영(KO/EN) UI 번역 엔진 (디자인 100% 유지 · 텍스트만 교체)
+   · uiLang === 'en' 일 때, 렌더된 DOM 의 텍스트 노드/속성만 사전+패턴으로 번역한다.
+   · 원문 템플릿(한국어)은 그대로 두므로 한국어 모드는 기존과 완전히 동일하다.
+   ============================================================ */
+const I18N_EN = {"오늘의 마음을,": "Today's heart,", "봉투에 조용히 담아 보세요.": "tuck it quietly into an envelope.", "도착한 편지가 2통 있어요": "2 new letters arrived", "편지 보내기": "Send a letter", "미래의 나에게 보내기": "Send to Future Me", "지금의 마음을 미래의 나에게": "Today's heart, to Future Me", "미래의 내가 지금의 나에게": "A letter from Future Me to Present Me", "미래에서 온 편지를 미리 써 두기": "Write a letter from the future in advance", "소중한 사람에게 예약 편지": "Scheduled letter to someone special", "링크 한 줄로 마음을 전해요": "Send a message with a single link", "기다리는 봉투들": "Waiting envelopes", "전체 ›": "All ›", "첫 편지를 쓰면 여기에 나란히 놓여요": "Your first letter will sit here", "오래도록 간직하고 싶은 편지라면": "For a letter you want to keep for a long time", "로그인해 두면 앱을 지워도 그대로 남아요": "Sign in and it stays even if you delete the app", "Apple로 로그인": "Sign in with Apple", "Apple 로그인 중…": "Signing in with Apple…", "※ 클라우드 백업 시 용량이 큰 사진은 제외될 수 있어요.": "※ Large photos may be excluded from cloud backups.", "로그인 없이 이 기기에서만 조용히 쓰셔도 돼요": "Or use it quietly on this device without signing in", "홈": "Home", "편지쓰기": "Write", "우체통": "Postbox", "보관함": "Archive", "설정": "Settings", "홈으로": "Go home", "주요 메뉴": "Main menu", "소통 열기": "Open SOTONG", "소통": "SOTONG", "소통 (SOTONG)": "SOTONG", "소통 · SOTONG": "SOTONG", "SOTONG · 미래로 보내는 편지": "SOTONG · A Letter to the Future", "시간을 뛰어넘는 메시지 - 소통": "Messages Beyond Time — SOTONG", "오늘의 마음이, 미래의 너와 나에게": "Today's heart, to you and me in the future", "탭하면 바로 시작": "Tap to start", "사라락 — 종이 소리와 함께 열려요": "Shhh — opens with a paper sound", "종이 소리를 끄고 조용히 열려요": "Paper sound is off — opening quietly", "소통 시작하기": "Start SOTONG", "미래의 나": "Future Me", "지금의 나": "Present Me", "미래의 나에게": "To Future Me", "미래의 내가 현재의 나에게": "From Future Me to Present Me", "다른 사람에게 예약 편지": "Scheduled letter to someone", "받은 편지": "Received", "보낸 편지": "Sent", "도착한 편지": "Arrived", "도착 예정": "Scheduled", "전체": "All", "소중한 사람": "Someone special", "보낸 분": "Sender", "나": "Me", "안나": "Anna", "편지": "Letter", "소통 · 시간을 뛰어넘는 메시지 - 소통": "SOTONG · Messages Beyond Time — SOTONG", "© 안나 · v1.0.5": "© Anna · v1.0.5", "도착한 편지와 기다리는 편지를 모았어요.": "All your arrived and waiting letters in one place.", "우체통 필터": "Postbox filter", "보관함 필터": "Archive filter", "보관함 검색": "Search archive", "내가 쓴 편지와 링크로 받은 편지를 찾아볼 수 있어요.": "Search the letters you wrote and the ones you received by link.", "제목 · 본문 · 보낸 사람 · 받는 사람 검색": "Search title, body, sender, recipient", "사진 있는 편지": "With photos", "읽은 편지": "Read", "읽음": "Read", "새 편지": "New letter", "취소됨": "Cancelled", "취소된 편지": "Cancelled letter", "봉인된 편지": "Sealed letter", "미리보기": "Preview", "미리 보기": "Preview", "다시 읽기": "Read again", "봉인 보기": "View sealed", "예약 취소": "Cancel schedule", "삭제": "Delete", "잠김": "Locked", "잠금": "Lock", "도착": "Arrived", "예정": "Scheduled", "도착 전 잠금": "Sealed until arrival", "도착 전까지 내용이 잠겨 있어요": "Sealed until arrival", "도착 전까지 내용 잠금": "Seal contents until arrival", "도착할 때까지 제목과 본문을 봉인해요. 끄면 미리 볼 수 있어요.": "Seals the title and body until arrival. Turn off to preview them.", "도착 전까지 내용이 봉인돼 있어요": "The contents stay sealed until arrival", "취소된 편지예요": "This letter was cancelled", "보내신 분이 예약을 취소했어요": "The sender cancelled this letter", "보내신 분이 예약을 취소한 편지예요.": "The sender cancelled this letter.", "보내신 분이 예약을 취소한 편지예요. 더 이상 열 수 없어요.": "The sender cancelled this letter. It can no longer be opened.", "보내신 분이 예약을 취소해서 더 이상 열 수 없어요.": "The sender cancelled this letter, so it can no longer be opened.", "보낸 분에게 링크를 다시 받아 보세요.": "Ask the sender for the link again.", "보관함에서 ‘삭제’로 정리할 수 있어요.": "You can tidy it up with ‘Delete’ in the Archive.", "아직 편지가 없어요.": "No letters yet.", "첫 편지를 써 볼까요?": "Shall we write your first letter?", "아직 도착한 편지가 없어요.": "No letters have arrived yet.", "봉인이 풀리는 날을 기다려 보세요.": "Look forward to the day the seal opens.", "도착을 기다리는 편지가 없어요.": "No letters are waiting to arrive.", "미래의 나에게 편지를 남겨 보세요.": "Leave a letter for your future self.", "소중한 사람에게 보낸 예약 편지가 없어요.": "No scheduled letters sent to someone special.", "아직 받은 편지가 없어요.": "No received letters yet.", "링크로 받은 편지를 보관함에 저장해 보세요.": "Save letters received by link to your Archive.", "검색 결과가 없어요.": "No results found.", "다른 단어로 검색해 보세요.": "Try a different word.", "아직 보관된 편지가 없어요.": "No letters in your Archive yet.", "도착 날짜": "Arrival date", "도착 시각": "Arrival time", "편지의 방향을 먼저 골라 주세요. 도착 날짜는 다음 단계에서 정할 수 있어요.": "Choose where this letter is headed. You can set the arrival date in the next step.", "어떤 마음을 보낼까요?": "What would you like to send?", "방향": "Direction", "받는 분 이름": "Recipient name", "예: 엄마, 지수": "e.g. Mom, Jisoo", "받는 분 이름을 적어 주세요.": "Please enter the recipient's name.", "편지를 삭제할까요?": "Delete this letter?", "다음": "Next", "이전": "Back", "선택": "Select", "편지에 마음을 담아 주세요": "Put your heart into a letter", "제목과 본문을 적고, 오늘의 우표와 사진을 곁들일 수 있어요.": "Write a title and body, and add today's stamp and photos.", "제목": "Title", "본문": "Body", "편지 제목을 적어 주세요": "Enter a title for your letter", "오늘의 마음을 천천히 적어 보세요...": "Write today's thoughts, slowly...", "편지 제목을 적어 주세요.": "Please enter a title for your letter.", "편지 본문을 적어 주세요.": "Please write the body of your letter.", "편지 방향을 먼저 골라 주세요.": "Please choose the direction of the letter first.", "오늘의 우표": "Today's stamp", "지금의 기분과 날씨를 우표에 담아 보세요": "Capture today's mood and weather on a stamp", "기분": "Mood", "날씨": "Weather", "평온함": "Calm", "설렘": "Excited", "고마움": "Grateful", "조금 지침": "A bit tired", "그리움": "Longing", "기쁨": "Joy", "맑음": "Clear", "흐림": "Cloudy", "비": "Rain", "눈": "Snow", "바람": "Wind", "한 줄 메모 (예: 비 오는 밤, 따뜻한 차 한 잔)": "Short note (e.g. rainy night, a warm cup of tea)", "마음": "Mood", "사진 추가": "Add photos", "음성 편지": "Voice letter", "음성 편지 (30초~1분 녹음 첨부)": "Voice letter (30s–1min recording)", "사진은 최대 960px로 자동 압축돼요 · 최대 4장 · 음성 편지는 추후 유료 옵션으로 제공될 예정이에요.": "Photos are auto-compressed to 960px · up to 4 · Voice letters may be offered later as an optional paid add-on.", "사진은 최대 4장까지 첨부할 수 있어요.": "You can attach up to 4 photos.", "사진은 최대 4장까지라": "Up to 4 photos, so", "사진을 불러오지 못했어요. 다른 사진으로 시도해 주세요.": "Couldn't load the photo. Please try another one.", "사진 삭제": "Remove photo", "첨부 사진": "Attached photo", "언제 도착할까요?": "When should it arrive?", "도착 날짜와 시각을 정해 주세요. 잠가 두면 그 순간까지 내용은 봉인돼요.": "Choose when it arrives. With sealing on, the contents stay locked until that moment.", "도착 날짜와 시각": "Arrival date & time", "빠른 선택": "Quick select", "누르면 도착 날짜가 정해져요": "Tap to set the arrival date", "오늘 지정 시각": "Today at a set time", "1개월 후": "In 1 month", "3개월 후": "In 3 months", "6개월 후": "In 6 months", "1년 후": "In 1 year", "3년 후": "In 3 years", "5년 후": "In 5 years", "직접 지정": "Custom", "직접 고를 수도 있어요": "Or choose it yourself", "도착 날짜를 아직 정하지 않았어요": "Arrival date not set yet", "위에서 날짜와 시각을 골라 주세요": "Pick a date and time above", "도착 날짜와 시각을 정해 주세요.": "Please choose the arrival date and time.", "지금 바로 도착 테스트 (봉인하면 즉시 도착)": "Test: arrive right now (seal to deliver instantly)", "지금 바로 도착하도록 설정했어요. 봉인하면 바로 열어 볼 수 있어요.": "Set to arrive right now. Seal it and you can open it immediately.", "봉인하기 전 마지막 확인": "One last check before sealing", "왁스 씰을 고르고, 편지가 봉인되는 순간을 확인해 주세요.": "Pick a wax seal and check the moment your letter is sealed.", "받는 사람": "Recipient", "편지지": "Stationery", "왁스 씰 고르기": "Choose a wax seal", "봉투와 공유 카드에 찍혀요": "Stamped on the envelope and share card", "종이 색을 골라 보세요": "Choose a paper color", "아이보리 기본": "Ivory Classic", "따뜻한 크림": "Warm Cream", "크라프트 노트": "Kraft Note", "브라운 클래식": "Brown Classic", "딥 버건디": "Deep Burgundy", "올리브 세이지": "Olive Sage", "더스티 로즈": "Dusty Rose", "고마워": "Thanks", "힘내": "Cheer up", "축하해": "Congrats", "기억해": "Remember", "사랑해": "Love you", "편지 봉인하고 예약하기": "Seal and schedule letter", "편지를 봉인하고 있어요": "Sealing your letter", "짧은 카톡 링크를 만들고 사진을 담는 중이에요.": "Creating a short Kakao link and adding photos.", "짧은 카톡 링크를 만들고 사진을 담는 중이에요.<br>잠시만 기다려 주세요...": "Creating a short Kakao link and adding photos.<br>Just a moment...", "잠시만 기다려 주세요...": "Just a moment...", "편지가 봉인되었어요": "Your letter is sealed", "편지가 봉인되었어요.": "Your letter is sealed.", "편지가 봉인되었어요! 짧은 카톡 링크가 만들어졌어요.": "Your letter is sealed! A short Kakao link is ready.", "편지가 봉인되었어요! 저장 공간이 부족해 사진은 빼고 저장했어요.": "Your letter is sealed! Storage was low, so it was saved without photos.", "우표 스탬프": "Stamp", "봉투 열어 보기": "Open the envelope", "우체통에서 보기": "View in Postbox", "받는 사람 화면 미리보기": "Preview recipient view", "카카오톡 공유 카드 미리보기": "KakaoTalk share card preview", "안나님이 보낸 미래의 편지가 도착 예정이에요": "A letter from Anna is on its way to you", "안나님이 보낸 미래의 편지가 도착했어요": "A letter from Anna has arrived", "카카오톡으로 보내기": "Send via KakaoTalk", "공유 링크 복사": "Copy share link", "기기로 공유하기": "Share via device", "카카오톡 버튼을 누르면 카카오톡 공유 카드가 열려요. 오프라인 등 공유를 열 수 없는 환경에서는 공유 링크를 대신 복사해 드려요.": "Tap the KakaoTalk button to open the share card. Where sharing is unavailable, such as offline, we copy the share link for you instead.", "짧은 링크 하나로 글은 길이 제한 없이, 사진도 함께 담겨요.": "One short link carries unlimited text and photos too.", "카카오톡 공유 링크 용량 제한(10KB) 때문에 텍스트만 먼저 담았어요. 사진은 편지에 그대로 보관돼 있어요.": "The KakaoTalk share link has a 10KB limit, so only the text was included. Your photos are still kept in the letter.", "공유 링크는 짧은 주소(#l=…)예요.": "Share links are short addresses (#l=…).", "공유 링크에는 이 편지의 내용이 담긴 긴 주소예요.": "The share link is a long address that contains this letter.", "받는 사람이 열면 도착 전에는 카운트다운 잠금, 도착 후에는 봉투 개봉 화면이 보여요.": "When the recipient opens it, they see a locked countdown before arrival and an envelope to open after arrival.", "공유 링크를 만들지 못했어요.": "Couldn't create the share link.", "공유할 링크가 없어요. 네트워크 확인 후 다시 봉인해 주세요.": "No link to share. Check your connection and seal the letter again.", "복사할 공유 링크가 없어요. 네트워크 확인 후 다시 봉인해 주세요.": "No link to copy. Check your connection and seal the letter again.", "공유 링크를 복사했어요.": "Share link copied.", "링크를 복사했어요! 카카오톡 채팅방에 붙여 넣어 보내세요.": "Link copied! Paste it into a KakaoTalk chat to send.", "링크 용량이 커서 링크를 복사했어요.": "The link was too large to share directly, so it was copied instead.", "링크 용량이 커서 카카오톡 공유를 열 수 없어요. 아래 공유 링크를 길게 눌러 복사해 주세요.": "The link is too large for the KakaoTalk share card. Press and hold the link below to copy it.", "링크를 길게 눌러 직접 복사해 주세요.": "Press and hold the link to copy it manually.", "카카오톡 공유 창을 열었어요.": "Opened the KakaoTalk share window.", "카카오톡 공유를 열지 못했어요. 아래 공유 링크를 길게 눌러 복사해 주세요.": "Couldn't open KakaoTalk sharing. Press and hold the link below to copy it.", "공유를 열지 못했어요. 링크를 직접 복사해 주세요.": "Couldn't open sharing. Please copy the link manually.", "이 기기에서는 공유 창 대신 링크를 복사했어요.": "On this device the link was copied instead of opening a share sheet.", "링크가 잘렸거나 형식이 올바르지 않아요.": "The link is cut off or malformed.", "편지 링크를 읽을 수 없어요": "Unable to read this letter link", "지금은 오프라인이라 서버에 저장하지 못했어요. 대신 긴 링크(#open=)로 만들어 두었어요.": "You are offline, so the letter wasn't saved to the server. A long link (#open=) was created instead.", "오프라인이라 서버에 저장하지 못했고, 대신 만든 긴 링크도 너무 길어 공유할 수 없어요. 연결된 상태로 다시 봉인해 주세요.": "You are offline, so it wasn't saved to the server, and the fallback long link is too long to share. Please seal it again while connected.", "Firestore가 아직 응답하지 않아요. 잠시만 기다렸다가 다시 보내거나, 대신 만든 긴 링크(#open=)를 써 주세요.": "Firestore isn't responding yet. Wait a moment and try again, or use the long link (#open=) created instead.", "Firestore가 응답하지 않아 짧은 링크를 만들지 못했고, 대신 만든 긴 링크도 너무 길어요. 잠시 후 다시 봉인해 주세요.": "Firestore didn't respond, so the short link couldn't be created and the fallback long link is too long. Please seal again in a moment.", "아직 봉인된 편지예요": "This letter is still sealed", "도착을 기다리고 있어요.": "is on its way to you.", "도착 시각이 되면 봉투를 열 수 있어요. 내용은 그때까지 잠겨 있어요.": "You can open the envelope once it arrives. Until then, the contents stay sealed.", "지금 봉투를 열어 편지를 읽어 보세요.": "Open the envelope now and read your letter.", "도착 시간이 되었어요!": "It's arrival time!", "봉투 열기": "Open envelope", "닫기": "Close", "봉투 여는 소리": "Envelope sound", "봉투 여는 소리 끄기": "Turn envelope sound off", "봉투 여는 소리 켜기": "Turn envelope sound on", "봉투 여는 소리 끊김": "Envelope sound off", "봉투 여는 소리 켜짐": "Envelope sound on", "봉투 여는 소리를 켰어요.": "Envelope sound on.", "봉투 여는 소리를 껐어요.": "Envelope sound off.", "봉인된 씰을 눌러도 봉투가 열려요": "Tap the wax seal to open the envelope too", "편지 봉투 열기": "Open the letter envelope", "다시 봉투에 넣기": "Back to envelope", "이 마음에 답장을 남겨 볼까요?": "Leave a reply to this letter?", "빠른 답장": "Quick reply", "이 편지에 1년 뒤 답장 쓰기": "Write a reply to this letter a year from now", "답장 편지를 준비했어요": "Reply letter ready", "쓴 날": "Written", "도착한 날": "Arrived", "보내는 사람": "From", "미래의 편지": "A letter through time", "링크로 받은 편지를 내 보관함에": "Save letters received by link", "사진": "Photo", "앱 잠금 (4자리 암호)": "App lock (4-digit passcode)", "켜짐 · 앱을 열 때마다 4자리 암호를 입력해요.": "On · Enter a 4-digit passcode each time you open the app.", "꺼짐 · 4자리 암호로 편지를 보호할 수 있어요.": "Off · Protect your letters with a 4-digit passcode.", "암호 변경": "Change passcode", "끄기": "Turn off", "지금 잠그기": "Lock now", "암호 설정": "Set passcode", "암호는 이 기기에만 저장되며, 솔트를 붙여 SHA-256 해시로 보관해요. 암호를 잊으면 편지를 열 수 없으니 백업도 함께 챙겨 주세요.": "The passcode is stored only on this device, salted and hashed with SHA-256. If you forget it you cannot open your letters, so keep a backup too.", "소리": "Sound", "종이 소리 (사라락)": "Paper sound (shhh)", "켜짐 · 앱을 열 때와 봉투를 열 때 종이 소리가 나요.": "On · A paper sound plays when the app opens and when you open an envelope.", "꺼짐 · 아무 소리 없이 조용히 열려요.": "Off · Opens quietly with no sound.", "종이 소리": "Paper sound", "배경 음악 (가야금)": "Background music (Gayageum)", "켜짐 · 앱을 열면 잔잔한 가야금 연주가 흘러요.": "On · A gentle gayageum melody plays when the app opens.", "꺼짐 · 배경 음악 없이 조용히 열려요.": "Off · Opens quietly without background music.", "배경 음악": "Background music", "배경 음악 끄기": "Turn background music off", "배경 음악 켜기": "Turn background music on", "배경 음악 켜짐": "Background music on", "배경 음악 꺼짐": "Background music off", "배경 음악을 켰어요.": "Background music on.", "배경 음악을 껐어요.": "Background music off.", "종이 소리를 켰어요.": "Paper sound on.", "종이 소리를 껐어요.": "Paper sound off.", "종이 소리와 배경 음악은 각각 켜고 끌 수 있어요. 배경 음악은 기본으로 켜져 있고, 앱을 백그라운드로 보내면 멈춰요.": "Paper sound and background music can be turned on or off separately. Background music is on by default and pauses when the app goes to the background.", "앱 열기 인트로와 봉투를 열 때 나는 사라락 종이 소리를 켜고 끌 수 있어요.": "Turn the paper sound that plays on launch and when opening an envelope on or off.", "언어": "Language", "앱 화면에 표시할 언어를 선택해요. 선택한 언어는 이 기기에 저장돼요.": "Choose the language for the app. Your choice is saved on this device.", "언어를 바꿔도 편지 내용과 보관함은 그대로 유지돼요.": "Your letters and archive stay exactly the same when you switch languages.", "언어를 한국어로 설정했어요.": "Language set to Korean.", "Language set to English.": "Language set to English.", "알림": "Notifications", "편지 도착 알림": "Letter arrival alerts", "알림 받을 시간": "Notification time", "이 시간에 도착한 편지가 있는지 알려 줄 예정이에요.": "We will let you know if a letter arrives at this time.", "지금은 설정만 저장돼요. 실제 기기 푸시 알림은 출시 버전에서 연결될 예정이에요.": "For now this only saves the setting. Push notifications will be connected in a future release.", "도착 알림 설정을 켰어요.": "Arrival alerts on.", "도착 알림 설정을 껐어요.": "Arrival alerts off.", "클라우드 백업": "Cloud backup", "Apple 로그인 보관함 백업": "Apple Sign-In archive backup", "iPhone 앱": "iPhone app", "iPhone 앱에서 Apple로 로그인하면 보관함을 클라우드에 자동 백업해 앱 삭제·기기 변경 후에도 편지를 간직해요. 지금은 웹 브라우저라 이 기기에만 저장돼요.": "Sign in with Apple in the iPhone app to back up your archive automatically, so your letters stay even if you delete the app or change devices. In a web browser, letters are stored only on this device.", "웹 버전은 로그인 없이 이 브라우저에만 저장돼요. 편지를 앱 삭제 후에도 간직하려면 iOS 앱에서 Apple로 로그인해 주세요.": "The web version saves only in this browser without signing in. To keep letters after deleting the app, sign in with Apple in the iOS app.", "로그인 상태를 확인하는 중…": "Checking sign-in status…", "Apple 로그인으로 보관함을 자동 백업해 앱 삭제 후에도 편지를 간직하세요.": "Back up your archive automatically with Apple Sign-In and keep your letters even after deleting the app.", "Apple 로그인됨 · 백업 선택 필요": "Signed in with Apple · Choose a backup", "클라우드에 예전 보관함 백업이 있어요. 이 기기 편지와 병합할지, 백업으로 덮어쓸지 골라 주세요. 고르기 전에는 클라우드 백업을 덮어쓰지 않아요.": "There is an older archive backup in the cloud. Choose whether to merge it with this device's letters or overwrite with the backup. Nothing is overwritten until you choose.", "복원 · 병합 고르기": "Restore · choose merge", "로그아웃": "Sign out", "로그인": "Sign in", "쓴 편지와 받은 편지를 모두 내 Apple 계정에만 백업해요. Apple은 이메일·이름을 요청하지 않아요. 로그인하지 않아도 이 기기에 그대로 저장돼요.": "Letters you write and receive are backed up only to your own Apple account. Apple does not ask for your email or name. Without signing in, everything stays on this device.", "편지 본문·메타데이터는 Firebase Firestore(서울)에 HTTPS로 전송·보관돼요. 광고·추적 없음 · 종단간 암호화(E2EE)는 아직 적용되지 않았어요.": "Letter bodies and metadata are sent to and stored in Firebase Firestore (Seoul) over HTTPS. No ads or tracking · End-to-end encryption (E2EE) is not applied yet.", "보관함(쓴 편지·받은 편지)은 바뀔 때마다 자동으로 클라우드(Firebase Firestore · 서울)에 백업돼요. 광고·추적 없음 · 종단간 암호화(E2EE)는 아직 적용되지 않았어요.": "Your archive (sent and received letters) is backed up automatically to the cloud (Firebase Firestore · Seoul) whenever it changes. No ads or tracking · End-to-end encryption (E2EE) is not applied yet.", "아직 백업하지 않았어요": "Not backed up yet", "마지막 백업": "Last backup", "Apple 로그인됨 · 마지막 백업": "Signed in with Apple · Last backup", "Apple 로그인으로 보관함을 자동 백업해": "Back up your archive automatically with Apple Sign-In", "Apple 로그인으로 보관함을 자동 백업해 앱 삭제 후에도 편지를 간직하세요": "Back up your archive automatically with Apple Sign-In and keep your letters even after deleting the app", "Apple 계정에 저장된 보관함 백업이에요.": "This is the archive backup saved to your Apple account.", "Apple 계정으로 한 번 더 확인한 뒤,": "Confirm once more with your Apple account, then", "Apple 계정의 '소통' 연결은 iPhone 설정 > Apple 계정 > Sign in with Apple에서 직접 끊을 수 있어요.": "You can disconnect 'SOTONG' from your Apple account in iPhone Settings > Apple Account > Sign in with Apple.", "클라우드 계정 삭제": "Delete cloud account", "클라우드 계정과 백업을 삭제했어요": "Cloud account and backup deleted", "클라우드 계정을 삭제할까요?": "Delete the cloud account?", "클라우드에 있던 보관함 백업과 계정 정보가 모두 삭제됐어요.": "The cloud archive backup and account information have all been deleted.", "클라우드 백업으로 덮어쓰기": "Overwrite with cloud backup", "클라우드 백업을 찾았어요": "Cloud backup found", "이 기기 편지로 클라우드 덮어쓰기": "Overwrite the cloud with this device's letters", "이 기기의 편지도 모두 삭제": "Also delete all letters on this device", "이 기기의 편지와 어떻게 합칠까요?": "How should we combine these with the letters on this device?", "이 기기의 편지와 사진은 그대로 남아 있어요.": "The letters and photos on this device remain as they are.", "이 기기의 편지와 사진은 그대로 남아요.": "The letters and photos on this device stay as they are.", "기존 편지와 병합 복원 (같은 편지는 한 번만)": "Merge with existing letters (duplicates kept once)", "복원할 백업 시점": "Backup to restore", "최신 백업": "Latest backup", "직전 백업": "Previous backup", "JSON · SHA-256 무결성 검증 후 병합하거나 전체 교체해요.": "Verifies JSON and SHA-256 integrity, then merges or fully replaces.", "백업 내용": "Backup contents", "백업 시각": "Backup time", "백업에서 복원": "Restore from backup", "지금 백업": "Back up now", "다시 시도": "Try again", "나중에": "Later", "확인": "OK", "취소": "Cancel", "저장 공간이 부족해 보관함에 저장하지 못했어요. 사진을 정리하거나 백업 후 다시 시도해 주세요.": "Not enough storage to save to your Archive. Tidy up photos or back up, then try again.", "저장 공간이 부족해 사진은 빼고 보관함에 저장했어요.": "Storage was low, so it was saved to your Archive without photos.", "저장 공간이 부족해 사진은 빼고 편지를 저장했어요.": "Storage was low, so the letter was saved without photos.", "저장 공간이 부족해 편지를 저장하지 못했어요. 사진을 정리하거나 백업 후 다시 시도해 주세요.": "Not enough storage to save the letter. Tidy up photos or back up, then try again.", "저장 공간이 부족해요": "Storage is low", "무결성 검증에 실패했어요": "Integrity check failed", "체크섬(SHA-256)이 일치하지 않아요.": "The checksum (SHA-256) doesn't match.", "파일이 손상되었거나 내용이 바뀐 백업이에요.": "This backup is damaged or its contents were changed.", "소통(SOTONG) 백업 파일이 아니에요.": "This is not a SOTONG backup file.", "지원하지 않는 백업 버전이에요 (v": "Unsupported backup version (v", "JSON 파일을 읽지 못했어요. 백업 파일이 손상되었을 수 있어요.": "Couldn't read the JSON file. The backup file may be damaged.", "파일을 읽을 수 없어요. 다시 시도해 주세요.": "Couldn't read the file. Please try again.", "복원할 수 없어요": "Couldn't restore", "백업 및 복원": "Backup & restore", "백업 파일 불러오기": "Import backup file", "불러오기": "Import", "내보내기": "Export", "데이터 관리": "Data", "모든 편지 삭제": "Delete all letters", "전체 삭제": "Delete all", "모든 편지를 삭제할까요?": "Delete all letters?", "저장된 편지와 사진을 모두 지워요. 되돌릴 수 없어요.": "Deletes all saved letters and photos. This cannot be undone.", "모든 편지를 삭제했어요.": "All letters deleted.", "편지를 삭제했어요.": "Letter deleted.", "되돌릴 수 없어요.": "This cannot be undone.", "내 편지는 기본으로 이 기기(localStorage)에 저장돼요. iPhone 앱에서 Apple로 로그인하면 보관함이 클라우드(Firebase Firestore · 서울)에도 자동 백업돼요. 카카오톡으로 보내는 예약 편지는 짧은 링크(#l=…)로 Firestore에 저장되어, 받는 사람은 로그인 없이 어떤 기기에서든 같은 편지를 열어 볼 수 있어요. 링크로 받은 편지는 ‘내 보관함에 저장’을 누르면 이 기기 보관함에도 함께 담겨요.": "Your letters are saved on this device (localStorage) by default. Sign in with Apple in the iPhone app to back up your archive to the cloud (Firebase Firestore · Seoul). Scheduled letters sent via KakaoTalk are stored in Firestore behind a short link (#l=…), so the recipient can open the same letter on any device without signing in. Received letters are added to this device's Archive when you tap ‘Save to my archive’.", "백업에는 편지 본문·사진·알림 설정이 모두 담겨요(앱 잠금 정보는 보안상 제외). 파일에는 SHA-256 체크섬이 들어가 손상된 파일은 복원되지 않아요.": "A backup includes all letter bodies, photos and notification settings (app lock data is excluded for security). Files carry a SHA-256 checksum, so damaged files cannot be restored.", "앱 정보": "About", "앱 이름": "App name", "한 줄 소개": "Tagline", "개발": "Developer", "문의": "Contact", "버전": "Version", "프리미엄 편지지 · 왁스 씰 팩": "Premium stationery · wax seal pack", "계절 편지지, 폴라로이드 프레임, 커스텀 문구·이니셜 도장.": "Seasonal stationery, Polaroid frames, custom phrases and initial stamps.", "실물 종이 편지 우편 발송": "Real paper letter by post", "지정한 날짜에 아이보리 봉투에 인쇄해 우체통으로 발송해요.": "Printed on an ivory envelope and mailed on the date you choose.", "목소리로 마음을 담아 편지와 함께 봉인해요.": "Seal your voice along with the letter.", "예약 당일 자동 카톡 알림톡 발송": "Automatic Kakao notification on the day", "편지가 도착하는 날, 카카오 알림톡으로 도착 소식을 전해 드려요.": "On the day it arrives, we send the news via Kakao notification.", "추후 유료 옵션 예정": "Optional paid add-on, coming later", "기본 편지 작성과 카톡 공유는 계속 무료예요. 아래 기능들은 정식 출시 이후 선택형으로 열릴 예정이에요.": "Core letter writing and KakaoTalk sharing stay free to use. The features below may open as optional add-ons after launch.", "초기 버전은 모든 기본 기능이 무료예요. 추후 프리미엄 편지지·클라우드 자동 알림 등이 추가될 수 있어요.": "Every core feature is included in this first version at no cost. Premium stationery and cloud alerts may be added later.", "새 4자리 암호 입력": "Enter a new 4-digit passcode", "한 번 더 입력": "Enter it again", "확인을 위해 같은 암호를 한 번 더 눌러 주세요.": "Tap the same passcode once more to confirm.", "현재 암호 입력": "Enter current passcode", "지금 사용 중인 4자리 암호를 눌러 주세요.": "Tap your current 4-digit passcode.", "새로 사용할 암호를 정해 주세요.": "Choose a new passcode.", "앱을 열 때 입력할 암호를 정해 주세요.": "Set the passcode you will enter when opening the app.", "앱 잠금을 끄려면 현재 암호가 필요해요.": "Enter your current passcode to turn off App lock.", "숫자 키패드": "Number keypad", "지우기": "Delete", "4자리 암호를 입력해 주세요": "Enter your 4-digit passcode", "암호가 맞지 않아요.": "Passcode doesn't match.", "암호가 맞지 않아요. 다시 입력해 주세요.": "Passcode doesn't match. Please try again.", "현재 암호가 맞지 않아요.": "Current passcode doesn't match.", "새 암호가 서로 달라요. 처음부터 다시 입력해 주세요.": "The new passcodes don't match. Please enter them again.", "암호가 서로 달라요. 처음부터 다시 입력해 주세요.": "The passcodes don't match. Please enter them again.", "앱 잠금이 설정되었어요. 다음에 열 때 4자리 암호를 입력해요.": "App lock is set. Next time you open the app, enter your 4-digit passcode.", "앱 잠금 암호를 바꿨어요.": "App lock passcode changed.", "앱 잠금을 해제했어요.": "App lock turned off.", "방금 백업하지 못했어요": "Couldn't back up just now", "백업 파일을 내보냈어요 ·": "Backup file exported ·", "백업과 병합했어요 ·": "Merged with backup ·", "전체 교체로 복원했어요 · 편지": "Restored by full replacement · Letters", "기존 데이터는 그대로 두었어요.": "Existing data was left as is.", "받은 편지를 내 보관함에 저장했어요.": "Saved the received letter to your Archive.", "받은 편지를 보관함에 모아 두었어요.": "Saved the received letter in your Archive.", "내 우체통에 담았어요. 도착 시각이 되면 보관함에서 열어 볼 수 있어요.": "Added to your Postbox. When it arrives, you can open it in the Archive.", "이미 보관함에 저장돼 있어요.": "Already saved in your Archive.", "보관함에 저장됨 ✓": "Saved to Archive ✓", "보관함에 저장됨 ✓ · 보관함 보기": "Saved to Archive ✓ · View Archive", "보관함 보기": "View Archive", "취소된 편지라 보관함에 저장할 수 없어요.": "This letter was cancelled, so it can't be saved to your Archive.", "예약을 취소할까요?": "Cancel this scheduled letter?", "예약을 취소하면 봉인된 편지가 삭제돼요.": "Cancelling the schedule deletes the sealed letter.", "예약을 취소하면 상대방 링크에서도 편지가 취소돼요.": "Cancelling the schedule also cancels the letter at the recipient's link.", "상대방 화면에 취소 안내가 표시돼요. 되돌릴 수 없어요.": "A cancellation notice will appear on the recipient's screen. This cannot be undone.", "예약을 취소했어요.": "Schedule cancelled.", "예약을 취소했어요. 상대방 화면에도 취소 안내가 표시돼요.": "Schedule cancelled. A cancellation notice will also appear on the recipient's screen.", "서버에 연결하지 못해 예약을 취소하지 못했어요. 잠시 후 다시 시도해 주세요.": "Couldn't reach the server, so the schedule wasn't cancelled. Please try again shortly.", "지금은 오프라인이라 예약을 취소하지 못했어요. 연결 후 다시 시도해 주세요.": "You are offline, so the schedule wasn't cancelled. Please try again once connected.", "도착 카운트다운 보기": "View arrival countdown", "클라우드 자동 백업을 켰어요.": "Cloud auto-backup on.", "클라우드 자동 백업을 껐어요 · 기존 백업은 그대로 남아 있어요.": "Cloud auto-backup off · Existing backups remain.", "앱 삭제 후에도 편지를 간직하세요.": "Keep your letters even after deleting the app.", "사진은 용량 때문에 이 기기에만": "Photos stay on this device only", "이 기기 보관함": "This device's Archive", "알 수 없음": "Unknown", "클라우드에 저장된 보관함 백업(latest · prev)과 계정 정보": "The archive backup stored in the cloud (latest · prev) and account information", "편지를 모두 지워요.": "Clears all letters.", "사진은 용량 때문에 이 기기에만 보관": "Photos stay on this device only due to size", "사진은 용량 때문에 제외": "Photos excluded due to size", "보안": "Security", "도착 화면에 보여요": "Shown on the arrival screen", "공유 링크는 짧은 주소(#l=…)예요. 받는 사람이 열면 도착 전에는 카운트다운 잠금, 도착 후에는 봉투 개봉 화면이 보여요.": "Share links are short addresses (#l=…). When the recipient opens one, they see a locked countdown before arrival and an envelope to open after arrival.", "공유 링크에는 이 편지의 내용이 담긴 긴 주소예요. 받는 사람이 열면 도착 전에는 카운트다운 잠금, 도착 후에는 봉투 개봉 화면이 보여요.": "The share link is a long address that holds this letter. When the recipient opens it, they see a locked countdown before arrival and an envelope to open after arrival.", "봉투 닫기": "Back to envelope", "백업 시점 선택": "Choose a backup point", "배너 닫기": "Dismiss banner", "클라우드 자동 백업": "Cloud auto-backup", "Apple 로그인": "Sign in with Apple", "사진 닫기": "Close photo", "편지에 첨부된 사진 크게 보기": "View attached photo larger", "이미 보관함에 저장돼 있어요": "Already saved in your Archive", "보관함에 저장됨 · 보관함 보기": "Saved to Archive · View Archive", "지난날의 내가 보낸 편지가 도착했어요": "A letter from your past self has arrived", "미래의 나에게서 편지가 도착했어요": "A letter from your future self has arrived", "아직 봉인이 풀리지 않았어요": "Still sealed", "도착 시각이 되면 봉투가 저절로 열려요.": "The envelope opens by itself when it arrives.", "그때까지 편지 내용은 봉인되어 있어요.": "Until then, the letter stays sealed.", "내 우체통에 담기": "Add to my Postbox", "내 보관함에 저장": "Save to my Archive", "내 보관함에 넣기": "Add to my Archive", "지금 담아 두면 도착할 때 우체통에서 열어 볼 수 있어요.": "Save it now and open it from your Postbox when it arrives.", "이 기기 보관함에 남겨 두고 언제든 다시 읽어요.": "Keep it in this device's Archive and read it again anytime.", "편지를 찾고 있어요...": "Looking for your letter...", "잠시만 기다려 주세요.": "Just a moment.", "봉인이 풀릴 준비를 하고 있어요.": "Getting ready to unseal it.", "편지를 찾을 수 없어요": "Letter not found", "삭제되었거나 잘못된 링크예요.": "It was deleted or the link is incorrect.", "도착 예정이었던 편지가 취소되어": "This scheduled letter was cancelled", "더 이상 열 수 없어요.": "and can no longer be opened.", "편지를 불러오지 못했어요": "Couldn't load the letter", "네트워크 연결을 확인하고": "Check your network connection", "다시 시도해 주세요.": "and try again.", "나도 소통으로 편지 보내기": "Send a letter with SOTONG too", "개봉": "Opens"};
+const I18N_PATTERNS = [[/^(\d+)통$/, "$1 letters"], [/^편지 (\d+)통$/, "$1 letters"], [/^(\d+)장$/, "$1 photos"], [/^다른 사람에게 예약 편지 · (.+)$/, "Scheduled letter to $1"], [/^봉인된 편지 · (.+) · (.+)$/, "Sealed letter · $1 · $2"], [/^취소된 편지 · (.+) · (.+)$/, "Cancelled letter · $1 · $2"], [/^우표 스탬프 (.+)$/, "Stamp $1"], [/^(\d+)개월 뒤$/, "in $1 months"], [/^(\d+)년 뒤$/, "in $1 years"], [/^· 우표 (.+)$/, "· Stamp $1"]];
+const I18N_SKIP_SEL = '[data-i18n-skip], script, style, noscript';
+const i18nMissing = new Map();
+function i18nNoteMissing(s) { i18nMissing.set(s, (i18nMissing.get(s) || 0) + 1); }
+function i18nLookup(ko) {
+  if (Object.prototype.hasOwnProperty.call(I18N_EN, ko)) return I18N_EN[ko];
+  for (let i = 0; i < I18N_PATTERNS.length; i++) {
+    const p = I18N_PATTERNS[i];
+    if (p[0].test(ko)) return ko.replace(p[0], p[1]);
+  }
+  // 'A · B' 합성 문구는 각 조각을 따로 번역해 본다 (예: '브라운 클래식 · 고마워')
+  if (ko.indexOf(' · ') >= 0) {
+    const parts = ko.split(' · ');
+    let ok = true;
+    const out = parts.map(p => {
+      const k = p.trim();
+      if (!k) return k;
+      if (Object.prototype.hasOwnProperty.call(I18N_EN, k)) return I18N_EN[k];
+      if (/[\uac00-\ud7a3]/.test(k)) { ok = false; return k; }
+      return k;
+    });
+    if (ok) return out.join(' · ');
+  }
+  return null;
+}
+function i18nTextNode(node) {
+  const raw = node.nodeValue || '';
+  const key = raw.trim();
+  if (!key || !/[\uac00-\ud7a3]/.test(key)) return;
+  const en = i18nLookup(key);
+  if (en == null) { i18nNoteMissing(key); return; }
+  if (en === key) return;
+  const at = raw.indexOf(key);
+  node.nodeValue = raw.slice(0, at) + en + raw.slice(at + key.length);
+}
+function i18nAttr(el, name) {
+  if (!el || !el.getAttribute) return;
+  const v = el.getAttribute(name);
+  if (!v || !/[\uac00-\ud7a3]/.test(v)) return;
+  const en = i18nLookup(v.trim());
+  if (en == null) { i18nNoteMissing('@' + name + '=' + v.trim()); return; }
+  if (en !== v) el.setAttribute(name, en);
+}
+function i18nTree(root) {
+  if (uiLang !== 'en' || !root) return;
+  if (root.nodeType === 3) { i18nTextNode(root); return; }
+  if (root.nodeType !== 1 && root.nodeType !== 11) return;
+  if (root.nodeType === 1) {
+    if (root.matches && root.matches(I18N_SKIP_SEL)) return;
+    i18nAttr(root, 'placeholder'); i18nAttr(root, 'aria-label'); i18nAttr(root, 'title'); i18nAttr(root, 'alt');
+  }
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (n.parentElement && n.parentElement.closest && n.parentElement.closest(I18N_SKIP_SEL)) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+  });
+  let n; const list = [];
+  while ((n = walker.nextNode())) list.push(n);
+  for (let i = 0; i < list.length; i++) i18nTextNode(list[i]);
+  if (root.querySelectorAll) {
+    root.querySelectorAll('[placeholder],[aria-label],[title],[alt]').forEach(el => {
+      if (el.closest && el.closest(I18N_SKIP_SEL)) return;
+      ['placeholder', 'aria-label', 'title', 'alt'].forEach(a => i18nAttr(el, a));
+    });
+  }
+}
+let i18nObs = null;
+function i18nStartObserver() {
+  if (i18nObs || typeof MutationObserver === 'undefined') return;
+  i18nObs = new MutationObserver((muts) => {
+    if (uiLang !== 'en') return;
+    for (let i = 0; i < muts.length; i++) {
+      const m = muts[i];
+      if (m.type === 'childList') { m.addedNodes.forEach(n => i18nTree(n)); }
+      else if (m.type === 'characterData') { i18nTextNode(m.target); }
+      else if (m.type === 'attributes') { i18nAttr(m.target, m.attributeName); }
+    }
+  });
+  i18nObs.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'aria-label', 'title', 'alt'] });
+}
+function i18nDocumentMeta() {
+  const en = isEn();
+  try { document.documentElement.lang = en ? 'en' : 'ko'; } catch (e) {}
+  document.title = en ? 'SOTONG · Messages Beyond Time' : '소통 (SOTONG) · 시간을 뛰어넘는 메시지';
+  const md = document.querySelector('meta[name="description"]');
+  if (md && en) md.setAttribute('content', 'SOTONG — a time-capsule letter app. Letters that reach you even after time passes: scheduled letters to your future self and the people you love.');
+}
+function i18nInit() {
+  i18nDocumentMeta();
+  i18nStartObserver();
+  if (isEn()) i18nTree(document.body);
+}
+function setLang(lang) {
+  const next = lang === 'en' ? 'en' : 'ko';
+  if (next === uiLang) return;
+  uiLang = next;
+  try { localStorage.setItem(LANG_KEY, next); } catch (e) {}
+  i18nDocumentMeta();
+  if (ui.booted) {
+    const introEl = document.getElementById('intro-screen');
+    if (introEl && !introEl.hidden) introEl.innerHTML = introHTML();
+    renderTabbar();
+    renderView();
+    const sr = document.getElementById('shared-root');
+    if (sr && !sr.hidden && typeof handleRemoteSharedHash !== 'undefined') { /* shared view stays as-is */ }
+  }
+  if (isEn()) i18nTree(document.body);
+  toast(next === 'en' ? 'Language set to English.' : '언어를 한국어로 설정했어요.', 1800);
+}
+function toggleLang() { setLang(isEn() ? 'ko' : 'en'); }
+function langToggleHTML() {
+  const en = isEn();
+  return `<button type="button" class="lang-toggle" data-act="toggle-lang" data-i18n-skip="1" id="lang-toggle" aria-label="${en ? 'Switch to Korean' : 'Switch to English'}" title="${en ? 'Switch to Korean' : 'Switch to English'}">${en ? '한' : 'EN'}</button>`;
+}
+/* ==I18N_BLOCK_END== */
 
 /* ---------- test/debug hook (read-only helpers) ---------- */
 window.__sotong = {
@@ -4656,6 +4985,23 @@ window.__sotong = {
     playIntro: () => playIntroPaperSound(),
     playEnv: () => playEnvSound(),
     playTick: () => playEnvSoundTick(),
+  },
+  bgm: {
+    on: () => bgmOn(),
+    set: (next) => setBgmOn(next),
+    start: () => bgmStart(),
+    play: () => bgmPlay(),
+    pause: () => bgmPause(),
+    element: () => bgmAudio(),
+    state: () => ({ on: bgmOn(), hasEl: !!bgmEl, paused: bgmEl ? bgmEl.paused : null, currentTime: bgmEl ? bgmEl.currentTime : null, volume: bgmEl ? bgmEl.volume : null, loop: bgmEl ? bgmEl.loop : null, gestureBound: bgmGestureBound }),
+  },
+  i18n: {
+    lang: () => uiLang,
+    set: (lang) => setLang(lang),
+    toggle: () => toggleLang(),
+    missing: () => Array.from(i18nMissing.keys()),
+    translateAll: () => i18nTree(document.body),
+    en: () => I18N_EN,
   },
   cloud: {
     available: () => !!cloudApi(),
