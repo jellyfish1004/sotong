@@ -60,7 +60,7 @@ jobs:
       XCODE_PROJECT: ios/App/App.xcodeproj
       XCODE_SCHEME: App
       BUNDLE_ID: com.anna.sotong
-      MARKETING_VERSION: "1.0.4"
+      MARKETING_VERSION: "1.0.5"
 
     steps:
       - name: Checkout
